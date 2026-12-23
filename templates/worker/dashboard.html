@@ -1,0 +1,328 @@
+{% extends "base.html" %}
+{% load servisure %}
+{% block title %}Provider dashboard{% endblock %}
+{% block body_class %}page-worker-dashboard{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  {# ---- Hero ---- #}
+  <section class="ss-dash-hero mb-4" aria-labelledby="dashTitle">
+    <div class="position-relative d-flex flex-wrap justify-content-between align-items-center gap-3" style="z-index:1">
+      <div>
+        <h1 id="dashTitle" class="mb-1">Hello, {{ worker.display_name }}</h1>
+        <p>{% if worker.headline %}{{ worker.headline }}{% else %}Add a headline so customers know what you do.{% endif %}</p>
+        <p class="small mt-2">
+          {% if worker.is_available %}<i class="bi bi-circle-fill text-success me-1" style="font-size:.6rem" aria-hidden="true"></i>Accepting new requests
+          {% else %}<i class="bi bi-pause-circle me-1" aria-hidden="true"></i>Not accepting new requests{% endif %}
+        </p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <form method="post" action="{% url 'dashboard:toggle_availability' %}">
+          {% csrf_token %}
+          {% if worker.is_available %}
+            <button class="btn btn-light" type="submit"><i class="bi bi-pause-circle me-1" aria-hidden="true"></i>Mark as unavailable</button>
+          {% else %}
+            <button class="btn btn-accent" type="submit"><i class="bi bi-play-circle me-1" aria-hidden="true"></i>Start accepting requests</button>
+          {% endif %}
+        </form>
+        <a class="btn btn-outline-light" href="{{ worker.get_absolute_url }}"><i class="bi bi-eye me-1" aria-hidden="true"></i>View public profile</a>
+      </div>
+    </div>
+  </section>
+
+  {% if not is_listed %}
+  <div class="alert alert-warning d-flex gap-2 align-items-start mb-4" role="alert">
+    <i class="bi bi-exclamation-circle mt-1" aria-hidden="true"></i>
+    <div>
+      <strong>Your profile is not visible in search yet.</strong>
+      To be listed you need a headline, at least one service with a price and at least one service area.
+      <div class="mt-2 d-flex flex-wrap gap-2">
+        <a class="btn btn-sm btn-primary" href="{% url 'workers:edit_profile' %}">Edit profile</a>
+        <a class="btn btn-sm btn-soft" href="{% url 'workers:services' %}">Services and areas</a>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {# ---- Stat tiles ---- #}
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+      <a class="ss-card ss-card-hover ss-stat text-decoration-none text-reset" href="#requests">
+        <span class="ss-icon-tile accent"><i class="bi bi-inbox" aria-hidden="true"></i></span>
+        <div><div class="value">{{ pending|length }}</div><div class="label">New requests</div></div>
+      </a>
+    </div>
+    <div class="col-6 col-lg-3">
+      <a class="ss-card ss-card-hover ss-stat text-decoration-none text-reset" href="#active">
+        <span class="ss-icon-tile"><i class="bi bi-tools" aria-hidden="true"></i></span>
+        <div><div class="value">{{ active|length }}</div><div class="label">Active jobs</div></div>
+      </a>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="ss-card ss-stat">
+        <span class="ss-icon-tile"><i class="bi bi-patch-check" aria-hidden="true"></i></span>
+        <div><div class="value">{{ worker.completed_jobs }}</div><div class="label">Completed jobs</div></div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <a class="ss-card ss-card-hover ss-stat text-decoration-none text-reset" href="{% url 'reviews:received' %}">
+        <span class="ss-icon-tile accent"><i class="bi bi-star" aria-hidden="true"></i></span>
+        <div><div class="value">{% if worker.review_count %}{{ worker.avg_rating|floatformat:1 }}{% else %}–{% endif %}</div>
+          <div class="label">Rating ({{ worker.review_count }} review{{ worker.review_count|pluralize }})</div></div>
+      </a>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+
+      {# ---- Booking requests ---- #}
+      <section class="ss-card mb-4" id="requests" aria-labelledby="reqTitle">
+        <div class="ss-card-header">
+          <h2 id="reqTitle">Booking requests</h2>
+          <a class="small" href="{% url 'bookings:requests' %}">All jobs <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        </div>
+        {% if pending %}
+        <ul class="ss-list">
+          {% for b in pending %}
+          <li>
+            <div class="ss-list-item mb-2">
+              <div class="min-w-0">
+                <a class="fw-semibold" href="{{ b.get_absolute_url }}">{{ b.category.name }} · {{ b.reference }}</a>
+                <div class="small text-muted">
+                  <i class="bi bi-calendar-event" aria-hidden="true"></i> {{ b.scheduled_at|date:"D d M Y, h:i A" }}
+                  · <i class="bi bi-geo-alt" aria-hidden="true"></i> {{ b.area.name }}
+                  · Quoted ₹{{ b.quoted_price|floatformat:0 }}
+                </div>
+              </div>
+              {% status_badge b.status b.get_status_display %}
+            </div>
+            <p class="small mb-2">{{ b.description|truncatechars:160 }}</p>
+            <p class="small text-muted mb-2"><i class="bi bi-lock me-1" aria-hidden="true"></i>The customer's address and phone are shared after you accept.</p>
+            <div class="d-flex flex-wrap gap-2 align-items-start">
+              <form method="post" action="{% url 'bookings:change' b.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="new_status" value="accepted">
+                <input type="hidden" name="next" value="{% url 'dashboard:worker' %}">
+                <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Accept</button>
+              </form>
+              <button class="btn btn-soft btn-sm" type="button" data-toggle-target="reject{{ b.pk }}" aria-controls="reject{{ b.pk }}">Reject…</button>
+            </div>
+            <form id="reject{{ b.pk }}" class="d-none mt-2" method="post" action="{% url 'bookings:change' b.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="new_status" value="rejected">
+              <input type="hidden" name="next" value="{% url 'dashboard:worker' %}">
+              <label class="form-label small" for="reason{{ b.pk }}">Reason for the customer (optional)</label>
+              <div class="d-flex gap-2 flex-wrap">
+                <input class="form-control form-control-sm" style="max-width:360px" type="text" maxlength="255" name="reason" id="reason{{ b.pk }}" placeholder="e.g. Fully booked on this day">
+                <button class="btn btn-outline-danger btn-sm" type="submit" data-confirm="Reject booking {{ b.reference }}? This cannot be undone.">Confirm reject</button>
+              </div>
+            </form>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="ss-empty py-4">
+          <span class="ss-icon-tile"><i class="bi bi-inbox" aria-hidden="true"></i></span>
+          <h3>No new requests</h3>
+          <p class="mb-0">{% if worker.is_available %}New booking requests will appear here.{% else %}You are marked unavailable, so customers cannot send new requests.{% endif %}</p>
+        </div>
+        {% endif %}
+      </section>
+
+      {# ---- Active jobs ---- #}
+      <section class="ss-card mb-4" id="active" aria-labelledby="activeTitle">
+        <div class="ss-card-header"><h2 id="activeTitle">Active jobs</h2></div>
+        {% if active %}
+        <ul class="ss-list">
+          {% for b in active %}
+          <li>
+            <div class="ss-list-item mb-2">
+              <div class="min-w-0">
+                <a class="fw-semibold" href="{{ b.get_absolute_url }}">{{ b.category.name }} · {{ b.reference }}</a>
+                <div class="small text-muted">
+                  <i class="bi bi-calendar-event" aria-hidden="true"></i> {{ b.scheduled_at|date:"D d M Y, h:i A" }}
+                  · {{ b.customer.get_full_name|default:b.customer.email }}
+                  · Quoted ₹{{ b.quoted_price|floatformat:0 }}
+                </div>
+                <div class="small"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ b.address }}, {{ b.area.name }}{% if b.customer.phone %} · <i class="bi bi-telephone" aria-hidden="true"></i> <a href="tel:+91{{ b.customer.phone }}">{{ b.customer.phone }}</a>{% endif %}</div>
+              </div>
+              {% status_badge b.status b.get_status_display %}
+            </div>
+            {% if b.status == "accepted" %}
+            <form method="post" action="{% url 'bookings:change' b.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="new_status" value="in_progress">
+              <input type="hidden" name="next" value="{% url 'dashboard:worker' %}">
+              <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-play-fill me-1" aria-hidden="true"></i>Start job</button>
+            </form>
+            {% elif b.status == "in_progress" %}
+            <form class="d-flex flex-wrap gap-2 align-items-end" method="post" action="{% url 'bookings:change' b.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="new_status" value="completed">
+              <input type="hidden" name="next" value="{% url 'dashboard:worker' %}">
+              <div>
+                <label class="form-label small mb-1" for="final{{ b.pk }}">Final price charged (₹)</label>
+                <input class="form-control form-control-sm" style="max-width:160px" type="number" min="0" max="999999.99" step="0.01" required name="final_price" id="final{{ b.pk }}" value="{{ b.quoted_price|stringformat:'s' }}">
+              </div>
+              <button class="btn btn-accent btn-sm" type="submit" data-confirm="Mark {{ b.reference }} as completed? This cannot be undone."><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Mark completed</button>
+            </form>
+            <p class="small text-muted mt-1 mb-0">Charging within 10% of the quote keeps your pricing-consistency score high.</p>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="small text-muted px-4 py-3 mb-0">No accepted or in-progress jobs right now.</p>
+        {% endif %}
+      </section>
+
+      {# ---- Trust Score ---- #}
+      <section class="ss-card mb-4" aria-labelledby="trustTitle">
+        <div class="ss-card-header">
+          <h2 id="trustTitle">Your Trust Score</h2>
+          <a class="small" href="{% url 'dashboard:trust_explained' %}">How it works</a>
+        </div>
+        <div class="ss-card-body">
+          {% include "includes/trust_breakdown.html" with trust=trust worker=worker %}
+          <h3 class="h6 mt-4">Score history</h3>
+          <div id="historyWrap">
+            <div class="ss-chart-box"><canvas id="scoreHistory" role="img" aria-label="Line chart of your Trust Score over time"></canvas></div>
+            <p class="small text-muted mt-2 mb-0" id="historySummary"></p>
+          </div>
+          <p class="small text-muted mb-0 d-none" id="historyEmpty"><i class="bi bi-graph-up me-1" aria-hidden="true"></i>The chart appears after your first scored update.</p>
+          <script type="application/json" id="historyData">{{ history_json|safe }}</script>
+        </div>
+      </section>
+
+      {# ---- Completed jobs ---- #}
+      <section class="ss-card mb-4" aria-labelledby="doneTitle">
+        <div class="ss-card-header">
+          <h2 id="doneTitle">Recently completed</h2>
+          <a class="small" href="{% url 'bookings:requests' %}">All jobs <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        </div>
+        {% if completed %}
+        <ul class="ss-list">
+          {% for b in completed %}
+          <li class="ss-list-item">
+            <div>
+              <a class="fw-semibold" href="{{ b.get_absolute_url }}">{{ b.category.name }} · {{ b.reference }}</a>
+              <div class="small text-muted">{{ b.completed_at|date:"d M Y" }} · {{ b.area.name }} · Quoted ₹{{ b.quoted_price|floatformat:0 }}{% if b.final_price is not None %}, charged ₹{{ b.final_price|floatformat:0 }}{% endif %}</div>
+            </div>
+            {% status_badge b.status b.get_status_display %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="small text-muted px-4 py-3 mb-0">Completed jobs will be listed here.</p>
+        {% endif %}
+      </section>
+
+      {# ---- Reviews ---- #}
+      <section class="ss-card mb-4" aria-labelledby="revTitle">
+        <div class="ss-card-header">
+          <h2 id="revTitle">Recent reviews</h2>
+          <a class="small" href="{% url 'reviews:received' %}">All reviews <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        </div>
+        {% if reviews %}
+        <ul class="ss-list">
+          {% for r in reviews %}
+          <li>
+            <div class="d-flex justify-content-between flex-wrap gap-2">
+              <span>{% stars r.rating %} <span class="fw-semibold ms-1">{{ r.customer.first_name|default:"Customer" }}</span></span>
+              <span class="small text-muted">{{ r.created_at|date:"d M Y" }}</span>
+            </div>
+            <p class="small mb-1 mt-1">{{ r.comment|truncatechars:200 }}</p>
+            <div class="small text-muted">
+              <i class="bi {% if r.arrived_on_time %}bi-check-circle text-success{% else %}bi-x-circle text-danger{% endif %}" aria-hidden="true"></i> {% if r.arrived_on_time %}On time{% else %}Late{% endif %}
+              · <i class="bi {% if r.price_as_agreed %}bi-check-circle text-success{% else %}bi-x-circle text-danger{% endif %}" aria-hidden="true"></i> {% if r.price_as_agreed %}Price as agreed{% else %}Price differed{% endif %}
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="small text-muted px-4 py-3 mb-0">No reviews yet. Customers can review you after a completed job.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <div class="col-lg-4">
+      {# ---- Profile completion ---- #}
+      <section class="ss-card mb-4" aria-labelledby="compTitle">
+        <div class="ss-card-header">
+          <h2 id="compTitle">Profile completion</h2>
+          <strong>{{ completion }}%</strong>
+        </div>
+        <div class="ss-card-body">
+          <div class="ss-progress progress mb-3" role="progressbar" aria-valuenow="{{ completion }}" aria-valuemin="0" aria-valuemax="100" aria-label="Profile {{ completion }}% complete">
+            <div class="progress-bar" style="width: {{ completion }}%"></div>
+          </div>
+          <ul class="ss-checklist mb-3">
+            {% for label, done in completion_items %}
+            <li>{% if done %}<i class="bi bi-check-circle-fill done" aria-hidden="true"></i> <span class="visually-hidden">Done: </span>{% else %}<i class="bi bi-circle todo" aria-hidden="true"></i> <span class="visually-hidden">To do: </span>{% endif %}{{ label }}</li>
+            {% endfor %}
+          </ul>
+          <div class="d-grid gap-2">
+            <a class="btn btn-soft btn-sm" href="{% url 'workers:edit_profile' %}"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edit profile</a>
+            <a class="btn btn-soft btn-sm" href="{% url 'workers:services' %}"><i class="bi bi-list-check me-1" aria-hidden="true"></i>Services, prices and areas</a>
+          </div>
+        </div>
+      </section>
+
+      {# ---- Verification ---- #}
+      <section class="ss-card mb-4" aria-labelledby="verTitle">
+        <div class="ss-card-header"><h2 id="verTitle">Verification</h2></div>
+        <div class="ss-card-body">
+          <p class="mb-2">
+            {% if worker.verification_status == "verified" %}<i class="bi bi-patch-check-fill text-success me-1" aria-hidden="true"></i>
+            {% elif worker.verification_status == "pending" %}<i class="bi bi-hourglass-split text-warning me-1" aria-hidden="true"></i>
+            {% elif worker.verification_status == "rejected" %}<i class="bi bi-x-circle text-danger me-1" aria-hidden="true"></i>
+            {% else %}<i class="bi bi-shield me-1 text-muted" aria-hidden="true"></i>{% endif %}
+            <strong>{{ worker.get_verification_status_display }}</strong>
+          </p>
+          {% if worker.verification_status == "rejected" and worker.verification_note %}<p class="small text-muted">Note from the administrator: {{ worker.verification_note }}</p>{% endif %}
+          <p class="small text-muted">A Verified badge shows customers that an administrator has checked your ID document. It does not change your Trust Score.</p>
+          <a class="btn btn-soft btn-sm" href="{% url 'workers:verification' %}">{% if worker.verification_status == "verified" %}View verification{% elif worker.verification_status == "pending" %}View request{% else %}Request verification{% endif %}</a>
+        </div>
+      </section>
+
+      {# ---- Availability ---- #}
+      <section class="ss-card mb-4" aria-labelledby="availTitle">
+        <div class="ss-card-header"><h2 id="availTitle">Availability</h2></div>
+        <div class="ss-card-body">
+          <p class="mb-2">{% if worker.is_available %}<span class="ss-chip ss-chip-verified"><i class="bi bi-check-circle" aria-hidden="true"></i> Accepting requests</span>{% else %}<span class="ss-chip ss-chip-unavailable"><i class="bi bi-pause-circle" aria-hidden="true"></i> Unavailable</span>{% endif %}</p>
+          <div class="small text-muted mb-1">Working days</div>
+          <div class="d-flex flex-wrap gap-1 mb-3">
+            {% for d in worker.working_day_names %}<span class="ss-chip">{{ d }}</span>{% empty %}<span class="small text-muted">No working days set</span>{% endfor %}
+          </div>
+          <a class="btn btn-soft btn-sm" href="{% url 'workers:edit_profile' %}">Change working days</a>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block chart_js %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var points = [];
+  try { points = JSON.parse(document.getElementById("historyData").textContent) || []; } catch (e) { points = []; }
+  var wrap = document.getElementById("historyWrap");
+  if (points.length < 2) {
+    wrap.classList.add("d-none");
+    document.getElementById("historyEmpty").classList.remove("d-none");
+    return;
+  }
+  var first = points[0], last = points[points.length - 1];
+  var lo = Math.min.apply(null, points.map(function (p) { return p.s; }));
+  var hi = Math.max.apply(null, points.map(function (p) { return p.s; }));
+  document.getElementById("historySummary").textContent =
+    points.length + " scored updates from " + first.t + " (" + first.s + ") to " + last.t + " (" + last.s + "); lowest " + lo + ", highest " + hi + ".";
+  window.ssScoreChart("scoreHistory", points);
+})();
+</script>
+{% endblock %}

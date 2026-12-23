@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% load servisure %}
+
+{% block title %}Compare providers{% endblock %}
+
+{% block content %}
+<header class="ss-page-header">
+  <div class="container">
+    <nav aria-label="Breadcrumb">
+      <ol class="breadcrumb small mb-2">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:landing' %}">Home</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'workers:search' %}">Find providers</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Compare</li>
+      </ol>
+    </nav>
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
+      <div>
+        <h1>Compare providers</h1>
+        <p class="text-muted mb-0">Trust Scores, ratings, experience and prices side by side. Every figure comes from bookings made on ServiSure.</p>
+      </div>
+      <a class="btn btn-soft" href="{% url 'workers:search' %}"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Back to search</a>
+    </div>
+  </div>
+</header>
+
+<div class="container pb-5">
+  {% if rows|length >= 2 %}
+    <div class="ss-card">
+      <div class="table-responsive">
+        <table class="table ss-compare mb-0">
+          <caption class="visually-hidden">Side-by-side comparison of {{ rows|length }} service providers</caption>
+          <thead>
+            <tr>
+              <th scope="col"><span class="visually-hidden">Attribute</span></th>
+              {% for r in rows %}
+                <th scope="col" class="text-center" style="min-width:220px;background:var(--ss-surface)">
+                  <div class="d-flex flex-column align-items-center gap-2">
+                    {% if r.worker.photo %}
+                      <img class="ss-avatar ss-avatar-lg" style="object-fit:cover" src="{{ r.worker.photo.url }}" alt="">
+                    {% else %}
+                      <span class="ss-avatar ss-avatar-lg" aria-hidden="true">{{ r.worker.user.initials }}</span>
+                    {% endif %}
+                    <a class="fw-bold text-reset fs-6" href="{{ r.worker.get_absolute_url }}">{{ r.worker.display_name }}</a>
+                    <span class="small text-muted fw-normal">{{ r.worker.headline }}</span>
+                  </div>
+                </th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Trust Score</th>
+              {% for r in rows %}
+                <td class="text-center">
+                  {% include "includes/score_pill.html" with worker=r.worker %}
+                  {% if r.trust.has_score %}
+                    <div class="small text-muted mt-1">{{ r.trust.score|score_word }} · {{ r.trust.confidence|confidence_label }}</div>
+                  {% else %}
+                    <div class="small text-muted mt-1">{{ r.trust.completed }} of {{ r.trust.min_jobs }} jobs completed</div>
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+            {% for comp in rows.0.trust.components %}
+              <tr>
+                <th scope="row">{{ comp.label }} <span class="fw-normal">({{ comp.weight }}%)</span></th>
+                {% for r in rows %}
+                  <td>
+                    {% for c in r.trust.components %}{% if c.key == comp.key %}
+                      {% if c.value is not None %}
+                        <div class="d-flex align-items-center gap-2">
+                          <div class="ss-bar bar-{{ c.value|score_band }} flex-grow-1" aria-hidden="true"><span style="width: {{ c.value|floatformat:0 }}%"></span></div>
+                          <strong class="small">{{ c.value|floatformat:0 }}</strong>
+                        </div>
+                      {% else %}
+                        <span class="small text-muted">Not enough data</span>
+                      {% endif %}
+                    {% endif %}{% endfor %}
+                  </td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+            <tr>
+              <th scope="row">Rating</th>
+              {% for r in rows %}
+                <td>
+                  {% if r.worker.review_count %}
+                    {% stars r.worker.avg_rating %} <strong>{{ r.worker.avg_rating|floatformat:1 }}</strong>
+                    <div class="small text-muted">{{ r.worker.review_count }} review{{ r.worker.review_count|pluralize }}</div>
+                  {% else %}
+                    <span class="small text-muted">No reviews yet</span>
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <th scope="row">Completed jobs</th>
+              {% for r in rows %}<td><strong>{{ r.worker.completed_jobs }}</strong></td>{% endfor %}
+            </tr>
+            <tr>
+              <th scope="row">Experience</th>
+              {% for r in rows %}<td>{{ r.worker.experience_years }} year{{ r.worker.experience_years|pluralize }}</td>{% endfor %}
+            </tr>
+            <tr>
+              <th scope="row">Starting price</th>
+              {% for r in rows %}<td><span class="ss-price">₹{{ r.worker.base_price|floatformat:0 }}</span> <span class="small text-muted">indicative</span></td>{% endfor %}
+            </tr>
+            <tr>
+              <th scope="row">Services</th>
+              {% for r in rows %}
+                <td>
+                  <ul class="list-unstyled small mb-0">
+                    {% for ws in r.worker.services.all %}
+                      <li class="d-flex justify-content-between gap-2"><span>{{ ws.category.name }}</span><span class="text-muted text-nowrap">₹{{ ws.price|floatformat:0 }} {{ ws.get_price_unit_display }}</span></li>
+                    {% endfor %}
+                  </ul>
+                </td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <th scope="row">Localities</th>
+              {% for r in rows %}
+                <td class="small">{% for link in r.worker.service_areas.all %}{{ link.area.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <th scope="row">Verified</th>
+              {% for r in rows %}
+                <td>
+                  {% if r.worker.is_verified %}
+                    <span class="ss-chip ss-chip-verified"><i class="bi bi-patch-check-fill" aria-hidden="true"></i> Verified</span>
+                  {% else %}
+                    <span class="small text-muted"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i>Not verified</span>
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <th scope="row">Availability</th>
+              {% for r in rows %}
+                <td>
+                  {% if r.worker.is_available %}
+                    <span class="text-success small fw-semibold"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Accepting requests</span>
+                  {% else %}
+                    <span class="ss-chip ss-chip-unavailable"><i class="bi bi-pause-circle" aria-hidden="true"></i> Unavailable</span>
+                  {% endif %}
+                  <div class="small text-muted mt-1">{% for d in r.worker.working_day_names %}{{ d }}{% if not forloop.last %}, {% endif %}{% empty %}Working days not set{% endfor %}</div>
+                </td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <th scope="row"><span class="visually-hidden">Actions</span></th>
+              {% for r in rows %}
+                <td class="text-center"><a class="btn btn-primary btn-sm w-100" href="{{ r.worker.get_absolute_url }}">View profile and book</a></td>
+              {% endfor %}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="small text-muted mt-3 mb-0"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Components marked “Not enough data” are left out of that provider’s score and the other weights are rescaled. <a href="{% url 'dashboard:trust_explained' %}">How the Trust Score works</a>.</p>
+  {% else %}
+    <div class="ss-card">
+      <div class="ss-empty">
+        <div class="ss-icon-tile"><i class="bi bi-layout-three-columns" aria-hidden="true"></i></div>
+        <h2>Pick at least two providers to compare</h2>
+        <p class="mb-3">In the search results, tick “Compare” on two or three providers, then press Compare.</p>
+        {% if rows %}
+          <p class="small mb-3">You selected <a href="{{ rows.0.worker.get_absolute_url }}">{{ rows.0.worker.display_name }}</a> – add one or two more.</p>
+        {% endif %}
+        <a class="btn btn-primary" href="{% url 'workers:search' %}"><i class="bi bi-search me-1" aria-hidden="true"></i> Go to search</a>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

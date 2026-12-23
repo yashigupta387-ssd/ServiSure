@@ -1,0 +1,11 @@
+# ServiSure – pinned, tested dependency versions (Python 3.12+; tested on Python 3.14.6)
+Django==5.2.20
+djangorestframework==3.16.1
+mysqlclient==2.3.2
+pillow==13.0.0
+python-dotenv==1.2.4
+asgiref==3.13.0
+sqlparse==0.6.1
+tzdata==2026.6
+# Development / testing
+coverage==7.18.0

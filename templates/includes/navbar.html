@@ -1,0 +1,109 @@
+{% load servisure %}
+<nav class="navbar navbar-expand-lg ss-navbar sticky-top" aria-label="Main navigation">
+  <div class="container">
+    <a class="ss-brand" href="{% url 'dashboard:landing' %}" aria-label="ServiSure home">
+      <span class="ss-brand-mark"><i class="bi bi-shield-check" aria-hidden="true"></i></span>
+      <span>Servi<span class="accent">Sure</span></span>
+    </a>
+    <button class="navbar-toggler border-0" type="button" data-bs-toggle="offcanvas" data-bs-target="#ssNav" aria-controls="ssNav" aria-label="Open menu">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="offcanvas offcanvas-end" tabindex="-1" id="ssNav" aria-labelledby="ssNavLabel">
+      <div class="offcanvas-header">
+        <span class="offcanvas-title fw-bold" id="ssNavLabel">Menu</span>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close menu"></button>
+      </div>
+      <div class="offcanvas-body align-items-lg-center">
+      <ul class="navbar-nav me-auto ms-lg-4 gap-lg-1">
+        <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'search' %}active{% endif %}" href="{% url 'workers:search' %}">Find providers</a></li>
+        <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'categories' %}active{% endif %}" href="{% url 'services:categories' %}">Services</a></li>
+        <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'trust_explained' %}active{% endif %}" href="{% url 'dashboard:trust_explained' %}">Trust Score</a></li>
+        {% if user.is_authenticated %}
+          {% if active_view == 'worker' %}
+            <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'worker' %}active{% endif %}" href="{% url 'dashboard:worker' %}">Dashboard</a></li>
+            <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'requests' %}active{% endif %}" href="{% url 'bookings:requests' %}">Jobs</a></li>
+          {% elif active_view == 'admin' %}
+            <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'admin' %}active{% endif %}" href="{% url 'dashboard:admin' %}">Admin dashboard</a></li>
+            <li class="nav-item"><a class="nav-link" href="{% url 'admin:index' %}">Django Admin</a></li>
+          {% else %}
+            <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'customer' %}active{% endif %}" href="{% url 'dashboard:customer' %}">Dashboard</a></li>
+            <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'mine' and request.resolver_match.namespace == 'bookings' %}active{% endif %}" href="{% url 'bookings:mine' %}">My bookings</a></li>
+          {% endif %}
+        {% endif %}
+      </ul>
+      <div class="d-flex align-items-lg-center gap-2 flex-column flex-lg-row ss-nav-actions">
+        {% if user.is_authenticated %}
+          {% if dual_role %}
+            <form method="post" action="{% if active_view == 'worker' %}{% url 'accounts:switch_view' 'customer' %}{% else %}{% url 'accounts:switch_view' 'worker' %}{% endif %}">
+              {% csrf_token %}
+              <button class="btn btn-soft btn-sm ss-role-switch" type="submit">
+                <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
+                {% if active_view == 'worker' %}Switch to customer view{% else %}Switch to provider view{% endif %}
+              </button>
+            </form>
+          {% endif %}
+          <div class="dropdown">
+            <a class="nav-link position-relative px-2" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications, {{ unread_count }} unread">
+              <i class="bi bi-bell fs-5" aria-hidden="true"></i>
+              {% if unread_count %}<span class="ss-notif-dot">{{ unread_count }}</span>{% endif %}
+            </a>
+            <div class="dropdown-menu dropdown-menu-end shadow border-0 p-0" style="width: 340px; max-width: 92vw;">
+              <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
+                <strong class="small">Notifications</strong>
+                <a class="small" href="{% url 'accounts:notifications' %}">View all</a>
+              </div>
+              {% for n in recent_notifications %}
+                <a class="dropdown-item small py-2 text-wrap {% if not n.is_read %}fw-semibold{% endif %}" href="{% url 'accounts:notification_open' n.pk %}">
+                  {% if not n.is_read %}<i class="bi bi-dot text-warning" aria-label="unread"></i>{% endif %}{{ n.message }}
+                  <div class="text-muted" style="font-size:.75rem">{{ n.created_at|timesince }} ago</div>
+                </a>
+              {% empty %}
+                <p class="small text-muted px-3 py-3 mb-0">No notifications yet.</p>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="dropdown">
+            <a class="d-flex align-items-center gap-2 text-decoration-none text-reset" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <span class="ss-avatar">{{ user.initials }}</span>
+              <span class="d-lg-none d-xl-inline small fw-semibold">{{ user.first_name }}</span>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+              <li><a class="dropdown-item" href="{% url 'accounts:home' %}"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a></li>
+              <li><a class="dropdown-item" href="{% url 'accounts:profile' %}"><i class="bi bi-person me-2"></i>Account settings</a></li>
+              {% if active_view == 'worker' %}
+                <li><a class="dropdown-item" href="{% url 'workers:edit_profile' %}"><i class="bi bi-pencil-square me-2"></i>Edit provider profile</a></li>
+                <li><a class="dropdown-item" href="{% url 'reviews:received' %}"><i class="bi bi-star me-2"></i>My reviews</a></li>
+              {% elif active_view == 'customer' %}
+                <li><a class="dropdown-item" href="{% url 'bookings:mine' %}"><i class="bi bi-calendar-check me-2"></i>My bookings</a></li>
+                <li><a class="dropdown-item" href="{% url 'complaints:mine' %}"><i class="bi bi-flag me-2"></i>My complaints</a></li>
+              {% endif %}
+              {% if user.is_staff %}<li><a class="dropdown-item" href="{% url 'dashboard:admin' %}"><i class="bi bi-shield-lock me-2"></i>Admin dashboard</a></li>{% endif %}
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}
+                  <button class="dropdown-item" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Log out</button>
+                </form>
+              </li>
+            </ul>
+          </div>
+        {% else %}
+          <a class="btn btn-link text-decoration-none fw-semibold" href="{% url 'accounts:login' %}">Log in</a>
+          <a class="btn btn-soft" href="{% url 'accounts:register' %}?role=worker">Join as a provider</a>
+          <a class="btn btn-primary" href="{% url 'accounts:register' %}">Sign up</a>
+        {% endif %}
+        <button type="button" class="ss-theme-btn d-none d-lg-inline-grid ms-lg-1" data-theme-toggle aria-pressed="true" title="Switch between dark and light mode">
+          <i class="bi bi-moon-stars ss-when-dark" aria-hidden="true"></i><i class="bi bi-sun ss-when-light" aria-hidden="true"></i>
+          <span class="visually-hidden">Dark mode</span>
+        </button>
+      </div>
+      <div class="ss-theme-row d-lg-none" role="group" aria-labelledby="ssThemeLabel">
+        <span id="ssThemeLabel">Appearance</span>
+        <div class="ss-segmented">
+          <button type="button" data-theme-set="light" aria-pressed="false"><i class="bi bi-sun" aria-hidden="true"></i>Light</button>
+          <button type="button" data-theme-set="dark" aria-pressed="true"><i class="bi bi-moon-stars" aria-hidden="true"></i>Dark</button>
+        </div>
+      </div>
+      </div>
+    </div>
+  </div>
+</nav>

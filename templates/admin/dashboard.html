@@ -1,0 +1,316 @@
+{% extends "base.html" %}
+{% load servisure %}
+{% block title %}Admin dashboard{% endblock %}
+{% block body_class %}page-admin-dashboard{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  <section class="ss-dash-hero mb-4" aria-labelledby="dashTitle">
+    <div class="position-relative d-flex flex-wrap justify-content-between align-items-center gap-3" style="z-index:1">
+      <div>
+        <h1 id="dashTitle" class="mb-1">Administrator dashboard</h1>
+        <p>Platform overview, verification requests, complaints and activity flags.</p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-accent" href="#verification"><i class="bi bi-person-check me-1" aria-hidden="true"></i>Verifications ({{ verification_requests|length }})</a>
+        <a class="btn btn-outline-light" href="{% url 'dashboard:admin_complaints' %}"><i class="bi bi-flag me-1" aria-hidden="true"></i>All complaints</a>
+        <a class="btn btn-outline-light" href="{% url 'admin:index' %}"><i class="bi bi-gear me-1" aria-hidden="true"></i>Django Admin</a>
+      </div>
+    </div>
+  </section>
+
+  {# ---- Totals ---- #}
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+      <a class="ss-card ss-card-hover ss-stat text-decoration-none text-reset" href="{% url 'admin:accounts_user_changelist' %}">
+        <span class="ss-icon-tile"><i class="bi bi-people" aria-hidden="true"></i></span>
+        <div><div class="value">{{ totals.customers }}</div><div class="label">Customers</div></div>
+      </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <a class="ss-card ss-card-hover ss-stat text-decoration-none text-reset" href="{% url 'admin:workers_workerprofile_changelist' %}">
+        <span class="ss-icon-tile"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
+        <div><div class="value">{{ totals.workers }}</div><div class="label">Providers</div></div>
+      </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <a class="ss-card ss-card-hover ss-stat text-decoration-none text-reset" href="{% url 'admin:bookings_booking_changelist' %}">
+        <span class="ss-icon-tile"><i class="bi bi-calendar-check" aria-hidden="true"></i></span>
+        <div><div class="value">{{ totals.bookings }}</div><div class="label">Bookings</div></div>
+      </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <a class="ss-card ss-card-hover ss-stat text-decoration-none text-reset" href="{% url 'admin:bookings_booking_changelist' %}?status__exact=completed">
+        <span class="ss-icon-tile"><i class="bi bi-patch-check" aria-hidden="true"></i></span>
+        <div><div class="value">{{ totals.completed }}</div><div class="label">Completed</div></div>
+      </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <a class="ss-card ss-card-hover ss-stat text-decoration-none text-reset" href="{% url 'admin:bookings_booking_changelist' %}?status__exact=pending">
+        <span class="ss-icon-tile accent"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span>
+        <div><div class="value">{{ totals.pending }}</div><div class="label">Pending</div></div>
+      </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <a class="ss-card ss-card-hover ss-stat text-decoration-none text-reset" href="#complaints">
+        <span class="ss-icon-tile accent"><i class="bi bi-flag" aria-hidden="true"></i></span>
+        <div><div class="value">{{ totals.open_complaints }}</div><div class="label">Open complaints</div></div>
+      </a>
+    </div>
+  </div>
+
+  {# ---- Charts ---- #}
+  <script type="application/json" id="chartsData">{{ charts_json|safe }}</script>
+  <div class="row g-4 mb-4">
+    <div class="col-lg-5">
+      <section class="ss-card h-100" aria-labelledby="chStatusTitle">
+        <div class="ss-card-header"><h2 id="chStatusTitle">Bookings by status</h2></div>
+        <div class="ss-card-body">
+          <div class="ss-chart-box"><canvas id="chStatus" role="img" aria-label="Doughnut chart of bookings by status; data table below"></canvas></div>
+          <details class="mt-3"><summary class="small fw-semibold" style="cursor:pointer">Show data table</summary><div class="small mt-2" data-table-for="status" data-col="Status"></div></details>
+        </div>
+      </section>
+    </div>
+    <div class="col-lg-7">
+      <section class="ss-card h-100" aria-labelledby="chMonthlyTitle">
+        <div class="ss-card-header"><h2 id="chMonthlyTitle">Bookings per month</h2><span class="small text-muted">last 12 months</span></div>
+        <div class="ss-card-body">
+          <div class="ss-chart-box"><canvas id="chMonthly" role="img" aria-label="Bar chart of bookings created per month; data table below"></canvas></div>
+          <details class="mt-3"><summary class="small fw-semibold" style="cursor:pointer">Show data table</summary><div class="small mt-2" data-table-for="monthly" data-col="Month"></div></details>
+        </div>
+      </section>
+    </div>
+    <div class="col-lg-7">
+      <section class="ss-card h-100" aria-labelledby="chCatTitle">
+        <div class="ss-card-header"><h2 id="chCatTitle">Bookings by category</h2><span class="small text-muted">top 8</span></div>
+        <div class="ss-card-body">
+          <div class="ss-chart-box"><canvas id="chCategory" role="img" aria-label="Horizontal bar chart of bookings by service category; data table below"></canvas></div>
+          <details class="mt-3"><summary class="small fw-semibold" style="cursor:pointer">Show data table</summary><div class="small mt-2" data-table-for="category" data-col="Category"></div></details>
+        </div>
+      </section>
+    </div>
+    <div class="col-lg-5">
+      <section class="ss-card h-100" aria-labelledby="chScoreTitle">
+        <div class="ss-card-header"><h2 id="chScoreTitle">Trust Score distribution</h2></div>
+        <div class="ss-card-body">
+          <div class="ss-chart-box"><canvas id="chScores" role="img" aria-label="Bar chart of providers per Trust Score band; data table below"></canvas></div>
+          <details class="mt-3"><summary class="small fw-semibold" style="cursor:pointer">Show data table</summary><div class="small mt-2" data-table-for="scores" data-col="Score band"></div></details>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+
+      {# ---- Verification requests ---- #}
+      <section class="ss-card mb-4" id="verification" aria-labelledby="verTitle">
+        <div class="ss-card-header">
+          <h2 id="verTitle">Verification requests</h2>
+          <a class="small" href="{% url 'admin:workers_workerprofile_changelist' %}?verification_status__exact=pending">Open in Django Admin</a>
+        </div>
+        {% if verification_requests %}
+        <ul class="ss-list">
+          {% for w in verification_requests %}
+          <li>
+            <div class="ss-list-item mb-2">
+              <div class="min-w-0">
+                <a class="fw-semibold" href="{{ w.get_absolute_url }}">{{ w.display_name }}</a>
+                <div class="small text-muted text-break">{{ w.user.email }}{% if w.headline %} · {{ w.headline }}{% endif %}</div>
+                <div class="small text-muted">Requested {% if w.verification_requested_at %}{{ w.verification_requested_at|date:"d M Y, h:i A" }}{% else %}–{% endif %}</div>
+              </div>
+              {% if w.id_document %}
+                <a class="btn btn-soft btn-sm" href="{% url 'workers:document' w.pk %}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>View document</a>
+              {% else %}
+                <span class="small text-danger"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>No document uploaded</span>
+              {% endif %}
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-start">
+              <form method="post" action="{% url 'dashboard:verification_decision' w.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="decision" value="approve">
+                <button class="btn btn-primary btn-sm" type="submit" data-confirm="Approve verification for {{ w.display_name }}?"><i class="bi bi-patch-check me-1" aria-hidden="true"></i>Approve</button>
+              </form>
+              <form class="d-flex flex-wrap gap-2 flex-grow-1" method="post" action="{% url 'dashboard:verification_decision' w.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="decision" value="reject">
+                <label class="visually-hidden" for="note{{ w.pk }}">Reason for rejection (optional, shown to the provider)</label>
+                <input class="form-control form-control-sm" style="max-width:320px" type="text" maxlength="255" name="note" id="note{{ w.pk }}" placeholder="Reason (optional, shown to provider)">
+                <button class="btn btn-outline-danger btn-sm" type="submit" data-confirm="Reject verification for {{ w.display_name }}?">Reject</button>
+              </form>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="small text-muted px-4 py-3 mb-0"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>No verification requests waiting.</p>
+        {% endif %}
+      </section>
+
+      {# ---- Complaints ---- #}
+      <section class="ss-card mb-4" id="complaints" aria-labelledby="cmpTitle">
+        <div class="ss-card-header">
+          <h2 id="cmpTitle">Open complaints</h2>
+          <a class="small" href="{% url 'dashboard:admin_complaints' %}">All complaints <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        </div>
+        {% if complaints %}
+        <ul class="ss-list">
+          {% for c in complaints %}
+          <li class="ss-list-item">
+            <div class="min-w-0">
+              <a class="fw-semibold" href="{% url 'dashboard:admin_complaint' c.pk %}">#{{ c.pk }} · {{ c.get_complaint_type_display }}</a>
+              <div class="small text-muted">{{ c.booking.reference }} · against {{ c.booking.worker.display_name }} · by {{ c.raised_by }} · {{ c.created_at|date:"d M Y" }}</div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              {% status_badge c.status c.get_status_display %}
+              <a class="btn btn-soft btn-sm" href="{% url 'dashboard:admin_complaint' c.pk %}">Review</a>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="small text-muted px-4 py-3 mb-0"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>No open complaints.</p>
+        {% endif %}
+      </section>
+
+      {# ---- Flags ---- #}
+      <section class="ss-card mb-4" id="flags" aria-labelledby="flagTitle">
+        <div class="ss-card-header"><h2 id="flagTitle">Activity flags</h2><span class="small text-muted">{{ flags|length }} flag{{ flags|length|pluralize }}</span></div>
+        <div class="ss-card-body">
+          <p class="small text-muted"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Flags are automatic prompts for review based on simple rules (repeat bookings between the same pair, upheld complaints, cancellation rates). They are <strong>not proof</strong> of misconduct; check the records before acting.</p>
+          {% if flags %}
+          <div class="d-grid gap-2">
+            {% for f in flags %}
+            <div class="ss-flag {% if f.severity == 'danger' %}danger{% elif f.severity == 'info' %}info{% endif %}">
+              <div class="d-flex justify-content-between flex-wrap gap-2">
+                <strong><i class="bi {% if f.severity == 'danger' %}bi-exclamation-octagon{% elif f.severity == 'info' %}bi-info-circle{% else %}bi-exclamation-triangle{% endif %} me-1" aria-hidden="true"></i>{{ f.rule }}</strong>
+                <span class="small text-muted">{% if f.severity == 'danger' %}High priority{% elif f.severity == 'info' %}For information{% else %}Check{% endif %}</span>
+              </div>
+              <div class="small mt-1">{{ f.detail }}</div>
+              {% if f.link %}<a class="small" href="{{ f.link }}">Inspect records <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="small text-muted mb-0"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>No activity flags right now.</p>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+
+    <div class="col-lg-4">
+      {# ---- Top workers ---- #}
+      <section class="ss-card mb-4" aria-labelledby="topTitle">
+        <div class="ss-card-header"><h2 id="topTitle">Top providers by Trust Score</h2></div>
+        {% if top_workers %}
+        <ol class="ss-list">
+          {% for w in top_workers %}
+          <li class="ss-list-item">
+            <div class="min-w-0">
+              <a class="fw-semibold" href="{{ w.get_absolute_url }}">{{ forloop.counter }}. {{ w.display_name }}</a>
+              <div class="small text-muted">{{ w.completed_jobs }} job{{ w.completed_jobs|pluralize }} · {{ w.trust_confidence|confidence_label }}</div>
+            </div>
+            {% include "includes/score_pill.html" with worker=w %}
+          </li>
+          {% endfor %}
+        </ol>
+        {% else %}
+        <p class="small text-muted px-4 py-3 mb-0">No provider has enough completed jobs for a score yet.</p>
+        {% endif %}
+      </section>
+
+      {# ---- Categories ---- #}
+      <section class="ss-card mb-4" aria-labelledby="catTitle">
+        <div class="ss-card-header">
+          <h2 id="catTitle">Service categories</h2>
+          <a class="small" href="{% url 'admin:services_servicecategory_changelist' %}">Manage</a>
+        </div>
+        <ul class="ss-list">
+          {% for c in categories %}
+          <li class="ss-list-item">
+            <span><i class="bi bi-{{ c.icon }} me-2 text-muted" aria-hidden="true"></i>{{ c.name }}{% if not c.is_active %} <span class="ss-chip ss-chip-unavailable">Inactive</span>{% endif %}</span>
+            <span class="small text-muted">{{ c.n }} provider{{ c.n|pluralize }}</span>
+          </li>
+          {% empty %}
+          <li class="small text-muted">No categories yet.</li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      {# ---- Quick links ---- #}
+      <section class="ss-card mb-4" aria-labelledby="linksTitle">
+        <div class="ss-card-header"><h2 id="linksTitle">Django Admin</h2></div>
+        <div class="ss-card-body d-grid gap-2">
+          <a class="btn btn-soft btn-sm text-start" href="{% url 'admin:accounts_user_changelist' %}"><i class="bi bi-people me-2" aria-hidden="true"></i>Users</a>
+          <a class="btn btn-soft btn-sm text-start" href="{% url 'admin:workers_workerprofile_changelist' %}"><i class="bi bi-person-badge me-2" aria-hidden="true"></i>Provider profiles</a>
+          <a class="btn btn-soft btn-sm text-start" href="{% url 'admin:bookings_booking_changelist' %}"><i class="bi bi-calendar-check me-2" aria-hidden="true"></i>Bookings</a>
+          <a class="btn btn-soft btn-sm text-start" href="{% url 'admin:reviews_review_changelist' %}"><i class="bi bi-star me-2" aria-hidden="true"></i>Reviews</a>
+          <a class="btn btn-soft btn-sm text-start" href="{% url 'admin:complaints_complaint_changelist' %}"><i class="bi bi-flag me-2" aria-hidden="true"></i>Complaints</a>
+          <a class="btn btn-soft btn-sm text-start" href="{% url 'admin:services_servicecategory_changelist' %}"><i class="bi bi-grid me-2" aria-hidden="true"></i>Service categories</a>
+          <a class="btn btn-soft btn-sm text-start" href="{% url 'admin:services_servicearea_changelist' %}"><i class="bi bi-geo-alt me-2" aria-hidden="true"></i>Service areas</a>
+          <a class="btn btn-soft btn-sm text-start" href="{% url 'admin:trust_engine_trustscorehistory_changelist' %}"><i class="bi bi-graph-up me-2" aria-hidden="true"></i>Trust Score history</a>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block chart_js %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var data;
+  try { data = JSON.parse(document.getElementById("chartsData").textContent); } catch (e) { return; }
+
+  // Text alternative: a small table for every chart.
+  document.querySelectorAll("[data-table-for]").forEach(function (box) {
+    var d = data[box.getAttribute("data-table-for")];
+    if (!d || !d.labels.length) { box.textContent = "No data yet."; return; }
+    var t = document.createElement("table");
+    t.className = "table table-sm mb-0";
+    var head = t.createTHead().insertRow();
+    [box.getAttribute("data-col"), "Count"].forEach(function (h) { var th = document.createElement("th"); th.scope = "col"; th.textContent = h; head.appendChild(th); });
+    var body = t.createTBody();
+    d.labels.forEach(function (l, i) { var r = body.insertRow(); r.insertCell().textContent = l; r.insertCell().textContent = d.data[i]; });
+    box.appendChild(t);
+  });
+
+  if (!window.Chart) return;
+  var noLegend = { legend: { display: false } };
+  var intTicks = { beginAtZero: true, ticks: { precision: 0 } };
+
+  // pending, accepted, rejected, in_progress, completed, cancelled (BookingStatus order)
+  new Chart(document.getElementById("chStatus"), {
+    type: "doughnut",
+    data: { labels: data.status.labels, datasets: [{ data: data.status.data,
+      backgroundColor: ["#C48A2C", "#4A78C0", "#D14B43", "#2A9D8F", "#2E8B57", "#8B968F"], borderWidth: 2 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+  });
+
+  new Chart(document.getElementById("chMonthly"), {
+    type: "bar",
+    data: { labels: data.monthly.labels, datasets: [{ label: "Bookings", data: data.monthly.data, backgroundColor: "#2E8B57", borderRadius: 6 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: noLegend, scales: { y: intTicks, x: { grid: { display: false } } } }
+  });
+
+  new Chart(document.getElementById("chCategory"), {
+    type: "bar",
+    data: { labels: data.category.labels, datasets: [{ label: "Bookings", data: data.category.data, backgroundColor: "#3FA66A", borderRadius: 6 }] },
+    options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: noLegend, scales: { x: intTicks, y: { grid: { display: false } } } }
+  });
+
+  // 0-49 red, 50-69 ochre, 70-84 green, 85-100 deep green, not enough data grey.
+  // Mid-tone colours read on both the light and the dark theme.
+  new Chart(document.getElementById("chScores"), {
+    type: "bar",
+    data: { labels: data.scores.labels, datasets: [{ label: "Providers", data: data.scores.data,
+      backgroundColor: ["#D14B43", "#C48A2C", "#3FA66A", "#1F7A45", "#8B968F"], borderRadius: 6 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: noLegend, scales: { y: intTicks, x: { grid: { display: false } } } }
+  });
+  if (window.ssThemeCharts) window.ssThemeCharts();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+{% load servisure %}
+{% block title %}Find reliable local services in Greater Noida{% endblock %}
+{% block body_class %}page-landing{% endblock %}
+
+{% block content %}
+{# ===================== Hero with service search ===================== #}
+<section class="ss-hero" aria-labelledby="hero-title">
+  <div class="container position-relative">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-7">
+        <span class="ss-hero-pill mb-4"><i class="bi bi-shield-check" aria-hidden="true"></i> Booking-based Trust Scores · Greater Noida</span>
+        <h1 id="hero-title" class="mb-3">Local services you can <span class="hl">actually trust</span>.</h1>
+        <p class="lead mb-4">Find plumbers, electricians, cleaners and more near you. Every provider is ranked by a transparent Trust Score built only from real ServiSure bookings, not paid listings.</p>
+
+        <form class="ss-search" method="get" action="{% url 'workers:search' %}" role="search" aria-label="Find a service provider">
+          <div class="row g-0 align-items-stretch">
+            <div class="col-lg-5 ss-search-field">
+              <i class="bi bi-grid" aria-hidden="true"></i>
+              <label class="visually-hidden" for="hero-category">Service</label>
+              <select class="form-select" id="hero-category" name="category">
+                <option value="">All services</option>
+                {% for category in categories %}<option value="{{ category.slug }}">{{ category.name }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-lg-5 ss-search-field">
+              <i class="bi bi-geo-alt" aria-hidden="true"></i>
+              <label class="visually-hidden" for="hero-area">Locality</label>
+              <select class="form-select" id="hero-area" name="area">
+                <option value="">All of Greater Noida</option>
+                {% for area in areas %}<option value="{{ area.pk }}" {% if user.is_authenticated and user.locality_id == area.pk %}selected{% endif %}>{{ area.name }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-lg-2 d-grid">
+              <button class="btn btn-accent px-3" type="submit"><i class="bi bi-search me-1" aria-hidden="true"></i>Search</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="ss-hero-stats" aria-label="ServiSure at a glance">
+          <div><strong>{{ stats.workers }}</strong><span>Listed providers</span></div>
+          <div><strong>{{ stats.completed }}</strong><span>Completed bookings</span></div>
+          <div><strong>{{ stats.areas }}</strong><span>Localities covered</span></div>
+          <div><strong>{{ stats.reviews }}</strong><span>Booking-verified reviews</span></div>
+        </div>
+      </div>
+
+      <div class="col-lg-5 d-none d-lg-block">
+        <div class="ss-hero-card" aria-label="Illustrative Trust Score example">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="small-caps">Worked example</span>
+            <span class="ss-chip ss-chip-demo">Illustration</span>
+          </div>
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <div class="ss-ring ss-ring-sm ring-good" style="--value: 81.5" role="img" aria-label="Example Trust Score 81.5 out of 100">
+              <div><strong>81.5</strong><span>of 100</span></div>
+            </div>
+            <div>
+              <div class="fw-bold">Good</div>
+              <div class="small text-muted">Medium confidence · 8 completed jobs</div>
+            </div>
+          </div>
+          <ul class="ss-breakdown">
+            <li>
+              <div class="row-head"><strong>Job completion</strong><span class="value">88.9</span></div>
+              <div class="ss-bar bar-excellent" role="img" aria-label="Job completion 88.9 out of 100"><span style="width: 89%"></span></div>
+            </li>
+            <li>
+              <div class="row-head"><strong>Punctuality</strong><span class="value">87.5</span></div>
+              <div class="ss-bar bar-excellent" role="img" aria-label="Punctuality 87.5 out of 100"><span style="width: 88%"></span></div>
+            </li>
+            <li>
+              <div class="row-head"><strong>Complaint record</strong><span class="value">62.5</span></div>
+              <div class="ss-bar bar-fair" role="img" aria-label="Complaint record 62.5 out of 100"><span style="width: 63%"></span></div>
+            </li>
+          </ul>
+          <a class="small fw-semibold d-inline-block mt-3" href="{% url 'dashboard:trust_explained' %}">See the full calculation <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ===================== Popular service categories ===================== #}
+<section class="ss-section" aria-labelledby="categories-title">
+  <div class="container">
+    <div class="ss-section-title">
+      <h2 id="categories-title">What do you need help with?</h2>
+      <p>Choose a service to see providers ranked for your locality.</p>
+    </div>
+    {% if categories %}
+    <div class="row g-3 g-lg-4">
+      {% for category in categories|slice:":8" %}
+      <div class="col-6 col-md-4 col-lg-3">
+        <a class="ss-card ss-card-hover ss-category" href="{{ category.get_absolute_url }}">
+          <span class="ss-icon-tile {% cycle '' 'accent' %}"><i class="bi bi-{{ category.icon }}" aria-hidden="true"></i></span>
+          <h3>{{ category.name }}</h3>
+          {% if category.description %}<p>{{ category.description }}</p>{% endif %}
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="text-center mt-4">
+      <a class="btn btn-soft" href="{% url 'services:categories' %}">Browse all services and localities <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </div>
+    {% else %}
+    <div class="ss-card ss-empty">
+      <span class="ss-icon-tile"><i class="bi bi-grid" aria-hidden="true"></i></span>
+      <h3>No services listed yet</h3>
+      <p class="mb-0">Service categories will appear here once an administrator adds them.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{# ===================== How ServiSure works ===================== #}
+<section class="ss-section ss-trust-band" aria-labelledby="how-title">
+  <div class="container">
+    <div class="ss-section-title">
+      <h2 id="how-title">From search to a job well done</h2>
+      <p>Four simple steps, and every completed booking makes the next customer's choice easier.</p>
+    </div>
+    <ol class="row g-4 list-unstyled mb-0">
+      <li class="col-sm-6 col-lg-3">
+        <div class="ss-card ss-step h-100">
+          <div class="ss-step-num" aria-hidden="true">1</div>
+          <h3 class="h5">Search your locality</h3>
+          <p class="text-muted mb-0">Pick a service and your area. We rank nearby providers and tell you why each one is shown.</p>
+        </div>
+      </li>
+      <li class="col-sm-6 col-lg-3">
+        <div class="ss-card ss-step h-100">
+          <div class="ss-step-num" aria-hidden="true">2</div>
+          <h3 class="h5">Compare Trust Scores</h3>
+          <p class="text-muted mb-0">Open a profile to see the score, its six components and the reviews behind it.</p>
+        </div>
+      </li>
+      <li class="col-sm-6 col-lg-3">
+        <div class="ss-card ss-step h-100">
+          <div class="ss-step-num" aria-hidden="true">3</div>
+          <h3 class="h5">Book a time slot</h3>
+          <p class="text-muted mb-0">Send a request with your preferred date and time. The provider accepts and gives an indicative quote.</p>
+        </div>
+      </li>
+      <li class="col-sm-6 col-lg-3">
+        <div class="ss-card ss-step h-100">
+          <div class="ss-step-num" aria-hidden="true">4</div>
+          <h3 class="h5">Review the job</h3>
+          <p class="text-muted mb-0">After completion, rate the work and confirm punctuality and price. That updates the Trust Score.</p>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+{# ===================== Why choose ServiSure ===================== #}
+<section class="ss-section" aria-labelledby="why-title">
+  <div class="container">
+    <div class="row g-5 align-items-center">
+      <div class="col-lg-4">
+        <h2 id="why-title" class="mb-3">Trust you can check, not just take on faith</h2>
+        <p class="text-muted">Most directories show star ratings anyone can post. ServiSure scores providers only on what actually happened in bookings, and shows you the working.</p>
+        <a class="btn btn-primary mt-2" href="{% url 'dashboard:trust_explained' %}">How the Trust Score works</a>
+      </div>
+      <div class="col-lg-8">
+        <div class="row g-4">
+          <div class="col-sm-6">
+            <div class="ss-feature">
+              <span class="ss-icon-tile"><i class="bi bi-clipboard-data" aria-hidden="true"></i></span>
+              <h3>Evidence-based score</h3>
+              <p>Built from completion, punctuality, feedback, complaints, cancellations and pricing on real bookings.</p>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="ss-feature">
+              <span class="ss-icon-tile accent"><i class="bi bi-lightbulb" aria-hidden="true"></i></span>
+              <h3>Explainable</h3>
+              <p>Every score has a component breakdown, and every recommendation comes with a plain-language reason.</p>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="ss-feature">
+              <span class="ss-icon-tile accent"><i class="bi bi-stars" aria-hidden="true"></i></span>
+              <h3>Fair to new workers</h3>
+              <p>New providers show "Not Enough Data Yet" instead of 0, and one recommendation slot is kept for a newcomer.</p>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="ss-feature">
+              <span class="ss-icon-tile"><i class="bi bi-patch-check" aria-hidden="true"></i></span>
+              <h3>Verified reviews only</h3>
+              <p>Only customers with a completed booking can leave a review, so ratings cannot be bought or faked.</p>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="ss-feature">
+              <span class="ss-icon-tile"><i class="bi bi-incognito" aria-hidden="true"></i></span>
+              <h3>Privacy first</h3>
+              <p>Your address and phone number are shown to a provider only after they accept your booking, and ID documents are seen only by administrators.</p>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="ss-feature">
+              <span class="ss-icon-tile accent"><i class="bi bi-flag" aria-hidden="true"></i></span>
+              <h3>Complaints reviewed fairly</h3>
+              <p>A complaint only affects a score after an administrator has looked into it and upheld it.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ===================== Recommended providers ===================== #}
+<section class="ss-section pt-0" aria-labelledby="recs-title">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+      <div>
+        <h2 id="recs-title" class="mb-1">Recommended service providers</h2>
+        <p class="text-muted mb-0">{% if user.is_authenticated and user.locality %}Ranked for {{ user.locality.name }} by relevance, Trust Score and availability.{% else %}Ranked by Trust Score, feedback, availability and price. Log in to get results for your locality.{% endif %}</p>
+      </div>
+      <a class="btn btn-soft" href="{% url 'workers:search' %}">See all providers <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </div>
+    {% if recommendations %}
+    <div class="row g-4">
+      {% for rec in recommendations %}
+      <div class="col-md-6 col-lg-4">
+        {% include "includes/worker_card.html" with rec=rec %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="ss-card ss-empty">
+      <span class="ss-icon-tile"><i class="bi bi-people" aria-hidden="true"></i></span>
+      <h3>No providers to recommend yet</h3>
+      <p>Providers appear here once they complete their profiles. Are you a skilled professional?</p>
+      <a class="btn btn-accent" href="{% url 'accounts:register' %}?role=worker">Join as a provider</a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{# ===================== Trust Score explanation ===================== #}
+<section class="ss-section ss-trust-band" aria-labelledby="trust-title">
+  <div class="container">
+    <div class="row g-5 align-items-center">
+      <div class="col-lg-5">
+        <h2 id="trust-title" class="mb-3">Six signals, one score out of 100</h2>
+        <p class="text-muted">The Trust Score is a weighted average of six components, each measured from completed ServiSure bookings. It is a transparent rule-based formula, not a black-box algorithm, so anyone can check it by hand.</p>
+        <ul class="ss-checklist mb-4">
+          <li><i class="bi bi-check-circle-fill done" aria-hidden="true"></i> Shown only after 3 completed jobs</li>
+          <li><i class="bi bi-check-circle-fill done" aria-hidden="true"></i> Ratings smoothed so one review cannot dominate</li>
+          <li><i class="bi bi-check-circle-fill done" aria-hidden="true"></i> Only upheld complaints count</li>
+        </ul>
+        <a class="btn btn-primary" href="{% url 'dashboard:trust_explained' %}">Read the full explanation</a>
+      </div>
+      <div class="col-lg-7">
+        <div class="ss-card ss-card-body">
+          <h3 class="h6 small-caps mb-3">Component weights</h3>
+          <ul class="list-unstyled d-grid gap-3 mb-0">
+            {% for label, percent in weights %}
+            <li class="ss-weight-row">
+              <span class="fw-semibold">{{ label }}</span>
+              <div class="ss-bar" role="img" aria-label="{{ label }}: {{ percent }}% of the Trust Score"><span style="width: {% widthratio percent 25 100 %}%"></span></div>
+              <span class="fw-bold text-end">{{ percent }}%</span>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ===================== Call to action ===================== #}
+<section class="ss-section" aria-labelledby="cta-title">
+  <div class="container">
+    <div class="ss-cta">
+      <div class="row g-4 align-items-center position-relative">
+        <div class="col-lg-7">
+          <h2 id="cta-title" class="mb-2">Ready to book with confidence?</h2>
+          <p class="mb-0">Create a free customer account to book providers, or join as a provider and build a reputation that speaks for itself.</p>
+        </div>
+        <div class="col-lg-5 d-flex flex-wrap gap-2 justify-content-lg-end">
+          {% if user.is_authenticated %}
+            <a class="btn btn-accent btn-lg" href="{% url 'workers:search' %}">Find a provider</a>
+            <a class="btn btn-light btn-lg" href="{% url 'accounts:home' %}">Go to my dashboard</a>
+          {% else %}
+            <a class="btn btn-accent btn-lg" href="{% url 'accounts:register' %}">Sign up as a customer</a>
+            <a class="btn btn-light btn-lg" href="{% url 'accounts:register' %}?role=worker">Join as a provider</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

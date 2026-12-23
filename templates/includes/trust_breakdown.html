@@ -1,0 +1,44 @@
+{% load servisure %}{# usage: {% include "includes/trust_breakdown.html" with trust=trust worker=worker %}  – trust = apps.trust_engine.services.breakdown(worker) #}
+<div class="ss-trust">
+  {% if trust.has_score %}
+    <div class="d-flex align-items-center gap-3 mb-4 flex-wrap">
+      <div class="ss-ring ring-{{ trust.score|score_band }}" style="--value: {{ trust.score|floatformat:0 }}" role="img" aria-label="Trust Score {{ trust.score }} out of 100">
+        <div><strong>{{ trust.score|floatformat:1 }}</strong><span>out of 100</span></div>
+      </div>
+      <div>
+        <div class="fw-bold fs-5">{{ trust.score|score_word }}</div>
+        <div class="text-muted small">{{ trust.confidence|confidence_label }} · based on {{ trust.completed }} completed job{{ trust.completed|pluralize }}</div>
+        {% if trust.updated_at %}<div class="text-muted small">Updated {{ trust.updated_at|timesince }} ago</div>{% endif %}
+      </div>
+    </div>
+    <ul class="ss-breakdown">
+      {% for c in trust.components %}
+      <li>
+        <div class="row-head">
+          <span><strong>{{ c.label }}</strong><span class="weight">{{ c.weight }}%</span></span>
+          <span class="value">{% if c.value is not None %}{{ c.value|floatformat:1 }}{% else %}<span class="text-muted small fw-normal">not counted</span>{% endif %}</span>
+        </div>
+        <div class="ss-bar bar-{{ c.value|score_band }}" role="img" aria-label="{{ c.label }} {{ c.value|default:'not counted' }} out of 100"><span style="width: {% if c.value is not None %}{{ c.value|floatformat:0 }}{% else %}0{% endif %}%"></span></div>
+        <div class="explain">{{ c.explanation }}</div>
+      </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="ss-ned">
+      <i class="bi bi-hourglass-split fs-2 text-muted" aria-hidden="true"></i>
+      <div class="fw-bold mt-2">Not Enough Data Yet</div>
+      <p class="small text-muted mb-2">{{ trust.completed }} of {{ trust.min_jobs }} completed jobs. A Trust Score appears after {{ trust.min_jobs }} completed bookings, so new providers are never shown as 0.</p>
+      <div class="ss-progress progress" role="progressbar" aria-valuenow="{{ trust.progress_pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress towards a Trust Score">
+        <div class="progress-bar" style="width: {{ trust.progress_pct }}%"></div>
+      </div>
+    </div>
+  {% endif %}
+  <details class="mt-4">
+    <summary class="fw-semibold" style="cursor:pointer">How is this calculated?</summary>
+    <div class="small text-muted mt-2">
+      <p>The Trust Score (0–100) is calculated only from bookings made on ServiSure: job completion 25%, punctuality 20%, customer feedback 20%, complaint record 15%, cancellation record 10% and pricing consistency 10%.
+      Ratings are smoothed towards 3.5 so one review cannot dominate; only complaints upheld by an administrator count; components without data are left out and the other weights rescaled.</p>
+      <a href="{% url 'dashboard:trust_explained' %}">Read the full explanation <i class="bi bi-arrow-right"></i></a>
+    </div>
+  </details>
+</div>

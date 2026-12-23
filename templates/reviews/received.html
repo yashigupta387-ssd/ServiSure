@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load servisure %}
+{% block title %}My reviews{% endblock %}
+{% block content %}
+<div class="container pb-5">
+  <header class="ss-page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+      <h1>Reviews received</h1>
+      <p class="text-muted mb-0">Verified reviews from customers whose jobs you completed.</p>
+    </div>
+    <a class="btn btn-soft" href="{{ worker.get_absolute_url }}"><i class="bi bi-person-badge me-1" aria-hidden="true"></i> View my public profile</a>
+  </header>
+
+  <div class="row g-3 mb-4">
+    <div class="col-sm-4">
+      <div class="ss-card ss-stat">
+        <div class="ss-icon-tile accent"><i class="bi bi-star-fill" aria-hidden="true"></i></div>
+        <div><div class="value">{% if worker.review_count %}{{ worker.avg_rating|floatformat:1 }}{% else %}—{% endif %}</div><div class="label">Average rating</div></div>
+      </div>
+    </div>
+    <div class="col-sm-4">
+      <div class="ss-card ss-stat">
+        <div class="ss-icon-tile"><i class="bi bi-chat-square-quote" aria-hidden="true"></i></div>
+        <div><div class="value">{{ worker.review_count }}</div><div class="label">Published review{{ worker.review_count|pluralize }}</div></div>
+      </div>
+    </div>
+    <div class="col-sm-4">
+      <div class="ss-card ss-stat">
+        <div class="ss-icon-tile"><i class="bi bi-shield-check" aria-hidden="true"></i></div>
+        <div><div class="value">{% if worker.trust_score is not None %}{{ worker.trust_score|floatformat:0 }}{% else %}—{% endif %}</div><div class="label">Trust Score{% if worker.trust_score is None %} (not enough data yet){% endif %}</div></div>
+      </div>
+    </div>
+  </div>
+
+  {% if page.object_list %}
+  <div class="ss-card">
+    <div class="ss-card-body">
+      {% for r in page %}
+      <article class="ss-review">
+        <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            {% stars r.rating %}
+            <span class="fw-semibold">{{ r.customer.first_name|default:"Customer" }}</span>
+            <span class="small text-muted">· {{ r.booking.category.name }}</span>
+          </div>
+          <div class="small text-muted"><time datetime="{{ r.created_at|date:'c' }}">{{ r.created_at|date:"j M Y" }}</time> · <a href="{% url 'bookings:detail' r.booking_id %}">{{ r.booking.reference }}</a></div>
+        </div>
+        <p class="mb-2">{{ r.comment|linebreaksbr }}</p>
+        <div class="d-flex flex-wrap gap-2">
+          <span class="ss-chip"><i class="bi {% if r.arrived_on_time %}bi-check-circle text-success{% else %}bi-x-circle text-danger{% endif %}" aria-hidden="true"></i> On time: {{ r.arrived_on_time|yesno:"Yes,No" }}</span>
+          <span class="ss-chip"><i class="bi {% if r.price_as_agreed %}bi-check-circle text-success{% else %}bi-x-circle text-danger{% endif %}" aria-hidden="true"></i> Price as agreed: {{ r.price_as_agreed|yesno:"Yes,No" }}</span>
+          {% if not r.is_visible %}<span class="ss-chip ss-chip-unavailable" title="Hidden by an administrator after moderation; it no longer counts in your score."><i class="bi bi-eye-slash" aria-hidden="true"></i> Hidden by moderator</span>{% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+  {% include "includes/pagination.html" with page=page %}
+  {% else %}
+  <div class="ss-card">
+    <div class="ss-empty">
+      <div class="ss-icon-tile"><i class="bi bi-chat-square-heart" aria-hidden="true"></i></div>
+      <h2>No reviews yet</h2>
+      <p>Customers can review you after a job is marked completed. Finish jobs on time and at the agreed price to earn great reviews.</p>
+      <a class="btn btn-primary" href="{% url 'bookings:requests' %}">Go to my jobs</a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% load servisure %}
+
+{% block title %}Profile verification{% endblock %}
+
+{% block content %}
+<header class="ss-page-header">
+  <div class="container">
+    <nav aria-label="Breadcrumb">
+      <ol class="breadcrumb small mb-2">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:worker' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'workers:edit_profile' %}">Edit profile</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Verification</li>
+      </ol>
+    </nav>
+    <h1>Profile verification</h1>
+    <p class="text-muted mb-0">Verified providers show a <span class="ss-chip ss-chip-verified"><i class="bi bi-patch-check-fill" aria-hidden="true"></i> Verified</span> badge and can be filtered by customers.</p>
+  </div>
+</header>
+
+<div class="container pb-5">
+  <div class="row g-4">
+    <div class="col-lg-7">
+      {# ---------- Current status ---------- #}
+      <section class="ss-card mb-4" aria-labelledby="statusHeading">
+        <div class="ss-card-body d-flex gap-3 align-items-start">
+          {% if worker.verification_status == "verified" %}
+            <div class="ss-icon-tile"><i class="bi bi-patch-check-fill" aria-hidden="true"></i></div>
+          {% elif worker.verification_status == "pending" %}
+            <div class="ss-icon-tile accent"><i class="bi bi-hourglass-split" aria-hidden="true"></i></div>
+          {% elif worker.verification_status == "rejected" %}
+            <div class="ss-icon-tile accent"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
+          {% else %}
+            <div class="ss-icon-tile"><i class="bi bi-shield" aria-hidden="true"></i></div>
+          {% endif %}
+          <div>
+            <h2 id="statusHeading" class="h6 text-muted mb-1">Current status</h2>
+            <p class="fs-5 fw-bold mb-1">{{ worker.get_verification_status_display }}</p>
+            {% if worker.verification_status == "verified" %}
+              <p class="mb-0 text-muted">Your profile is verified. No further action is needed.</p>
+            {% elif worker.verification_status == "pending" %}
+              <p class="mb-0 text-muted">An administrator is reviewing your document{% if worker.verification_requested_at %} (submitted {{ worker.verification_requested_at|date:"j M Y" }}){% endif %}. You will get a notification when it is decided. You can replace the document below if you uploaded the wrong file.</p>
+            {% elif worker.verification_status == "rejected" %}
+              <p class="mb-1 text-muted">Your last request was not approved. Please upload a clearer or different document.</p>
+            {% else %}
+              <p class="mb-0 text-muted">Upload an identity or trade document to request verification.</p>
+            {% endif %}
+            {% if worker.verification_note %}
+              <div class="ss-flag {% if worker.verification_status == 'rejected' %}danger{% else %}info{% endif %} small mt-2"><strong>Note from the administrator:</strong> {{ worker.verification_note }}</div>
+            {% endif %}
+          </div>
+        </div>
+      </section>
+
+      {# ---------- Upload ---------- #}
+      {% if worker.verification_status != "verified" %}
+        <section class="ss-card" aria-labelledby="uploadHeading">
+          <div class="ss-card-header"><h2 id="uploadHeading">{% if worker.id_document %}Replace your document{% else %}Upload a document{% endif %}</h2></div>
+          <div class="ss-card-body">
+            <form method="post" enctype="multipart/form-data" class="ss-form" novalidate>
+              {% csrf_token %}
+              {% if form.non_field_errors %}
+                <div class="alert alert-danger" role="alert">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>
+              {% endif %}
+              <div class="mb-3">
+                <label class="form-label" for="{{ form.id_document.id_for_label }}">{{ form.id_document.label }} <span class="text-danger" aria-hidden="true">*</span></label>
+                <input type="file" name="{{ form.id_document.html_name }}" id="{{ form.id_document.id_for_label }}" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required aria-describedby="docHelp">
+                <div class="form-text" id="docHelp">For example an Aadhaar card (you may mask the first 8 digits), a driving licence or a trade/ITI certificate.{% if worker.id_document %} A document is already on file; uploading a new one replaces it.{% endif %}</div>
+                {% if form.id_document.errors %}<ul class="errorlist" role="alert">{% for e in form.id_document.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+              </div>
+              <button type="submit" class="btn btn-primary"><i class="bi bi-upload me-1" aria-hidden="true"></i> Submit for verification</button>
+            </form>
+          </div>
+        </section>
+      {% else %}
+        <a class="btn btn-soft" href="{% url 'dashboard:worker' %}"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Back to dashboard</a>
+      {% endif %}
+    </div>
+
+    <aside class="col-lg-5">
+      <div class="ss-card ss-sticky">
+        <div class="ss-card-body">
+          <div class="d-flex gap-3 align-items-start mb-3">
+            <div class="ss-icon-tile"><i class="bi bi-lock" aria-hidden="true"></i></div>
+            <div>
+              <h2 class="h6 mb-1">Your document stays private</h2>
+              <p class="small text-muted mb-0">It is stored outside the public website and can be opened <strong>only by ServiSure administrators</strong> for this check. It is never shown on your profile or to customers.</p>
+            </div>
+          </div>
+          <h3 class="h6">How it works</h3>
+          <ol class="small text-muted ps-3 mb-0">
+            <li class="mb-1">Upload a PDF, JPG or PNG (max 5 MB).</li>
+            <li class="mb-1">An administrator reviews the document.</li>
+            <li class="mb-1">You are notified when your request is approved or declined.</li>
+            <li>Verification adds a badge; your Trust Score still comes only from completed bookings.</li>
+          </ol>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}

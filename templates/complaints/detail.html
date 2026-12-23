@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load servisure %}
+{% block title %}Complaint #{{ complaint.pk }}{% endblock %}
+{% block content %}
+<div class="container pb-5">
+  <header class="ss-page-header">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb small mb-2">
+        {% if complaint.raised_by_id == user.id %}
+          <li class="breadcrumb-item"><a href="{% url 'complaints:mine' %}">My complaints</a></li>
+        {% else %}
+          <li class="breadcrumb-item"><a href="{% url 'dashboard:admin' %}">Admin dashboard</a></li>
+        {% endif %}
+        <li class="breadcrumb-item active" aria-current="page">Complaint #{{ complaint.pk }}</li>
+      </ol>
+    </nav>
+    <div class="d-flex flex-wrap align-items-center gap-3">
+      <h1 class="mb-0">Complaint #{{ complaint.pk }}</h1>
+      {% status_badge complaint.status complaint.get_status_display %}
+    </div>
+    <p class="text-muted mb-0 mt-1">{{ complaint.get_complaint_type_display }} · raised {{ complaint.created_at|date:"j M Y, g:i A" }}</p>
+  </header>
+
+  <div class="row g-4">
+    <div class="col-lg-8 d-grid gap-4 align-content-start">
+      <section class="ss-card" aria-labelledby="desc-title">
+        <div class="ss-card-header"><h2 id="desc-title">What happened</h2></div>
+        <div class="ss-card-body"><p class="mb-0">{{ complaint.description|linebreaksbr }}</p></div>
+      </section>
+
+      <section class="ss-card" aria-labelledby="outcome-title">
+        <div class="ss-card-header"><h2 id="outcome-title">Outcome</h2></div>
+        <div class="ss-card-body">
+          {% if complaint.status == "open" %}
+            <div class="ss-flag info"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Waiting for an administrator to review this complaint. You will be notified of the decision.</div>
+          {% elif complaint.status == "under_review" %}
+            <div class="ss-flag info"><i class="bi bi-search me-1" aria-hidden="true"></i>An administrator is reviewing this complaint. You will be notified of the decision.</div>
+          {% elif complaint.status == "upheld" %}
+            <div class="ss-flag danger"><i class="bi bi-exclamation-octagon me-1" aria-hidden="true"></i><strong>Upheld.</strong> The complaint was found valid and now counts in the provider's complaint record.</div>
+          {% elif complaint.status == "dismissed" %}
+            <div class="ss-flag"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i><strong>Dismissed.</strong> The complaint was not upheld and has no effect on the provider's Trust Score.</div>
+          {% endif %}
+          {% if complaint.admin_notes %}
+            <h3 class="h6 mt-3 mb-1">Administrator notes</h3>
+            <p class="mb-0">{{ complaint.admin_notes|linebreaksbr }}</p>
+          {% endif %}
+          {% if complaint.resolved_at %}
+            <p class="small text-muted mt-3 mb-0">Resolved on <time datetime="{{ complaint.resolved_at|date:'c' }}">{{ complaint.resolved_at|date:"j M Y, g:i A" }}</time>.</p>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+
+    <aside class="col-lg-4" aria-label="Related booking">
+      <section class="ss-card" aria-labelledby="booking-title">
+        <div class="ss-card-body">
+          <h2 class="h6 text-muted text-uppercase small mb-3" id="booking-title">Booking</h2>
+          <dl class="ss-kv small">
+            <dt>Reference</dt><dd><a href="{{ complaint.booking.get_absolute_url }}">{{ complaint.booking.reference }}</a></dd>
+            <dt>Status</dt><dd>{% status_badge complaint.booking.status complaint.booking.get_status_display %}</dd>
+            <dt>Service</dt><dd>{{ complaint.booking.category.name }}</dd>
+            <dt>Provider</dt><dd><a href="{{ complaint.booking.worker.get_absolute_url }}">{{ complaint.booking.worker.display_name }}</a></dd>
+            <dt>Scheduled</dt><dd>{{ complaint.booking.scheduled_at|date:"j M Y, g:i A" }}</dd>
+          </dl>
+          <a class="btn btn-soft btn-sm mt-3" href="{{ complaint.booking.get_absolute_url }}">Open booking <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+{% endblock %}

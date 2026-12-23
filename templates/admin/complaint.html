@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% load servisure %}
+{% block title %}Complaint #{{ complaint.pk }}{% endblock %}
+{% block body_class %}page-admin-complaint{% endblock %}
+
+{% block content %}
+{% with b=complaint.booking %}
+<div class="container py-4">
+  <nav aria-label="Breadcrumb" class="small mb-2">
+    <a href="{% url 'dashboard:admin' %}">Admin dashboard</a> /
+    <a href="{% url 'dashboard:admin_complaints' %}">Complaints</a> /
+    <span aria-current="page">#{{ complaint.pk }}</span>
+  </nav>
+  <header class="ss-page-header pt-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <h1>Complaint #{{ complaint.pk }} · {{ complaint.get_complaint_type_display }}</h1>
+      <p class="text-muted mb-0">Booking {{ b.reference }} · raised {{ complaint.created_at|date:"d M Y, h:i A" }}</p>
+    </div>
+    {% status_badge complaint.status complaint.get_status_display %}
+  </header>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+
+      <section class="ss-card mb-4" aria-labelledby="detTitle">
+        <div class="ss-card-header"><h2 id="detTitle">Complaint details</h2>{% if complaint.is_demo %}<span class="ss-chip ss-chip-demo">Demo</span>{% endif %}</div>
+        <div class="ss-card-body">
+          <dl class="ss-kv mb-3">
+            <dt>Type</dt><dd>{{ complaint.get_complaint_type_display }}</dd>
+            <dt>Raised by</dt><dd>{{ complaint.raised_by }} <span class="text-muted small text-break">({{ complaint.raised_by.email }})</span></dd>
+            <dt>Against</dt><dd><a href="{{ b.worker.get_absolute_url }}">{{ b.worker.display_name }}</a></dd>
+            <dt>Status</dt><dd>{% status_badge complaint.status complaint.get_status_display %}</dd>
+            {% if complaint.resolved_at %}<dt>Resolved</dt><dd>{{ complaint.resolved_at|date:"d M Y, h:i A" }}{% if complaint.resolved_by %} by {{ complaint.resolved_by }}{% endif %}</dd>{% endif %}
+          </dl>
+          <h3 class="h6">Description</h3>
+          <p class="mb-0" style="white-space: pre-line">{{ complaint.description }}</p>
+          {% if complaint.admin_notes %}
+          <h3 class="h6 mt-3">Administrator notes</h3>
+          <p class="mb-0 small" style="white-space: pre-line">{{ complaint.admin_notes }}</p>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="ss-card mb-4" aria-labelledby="bkTitle">
+        <div class="ss-card-header">
+          <h2 id="bkTitle">Booking {{ b.reference }}</h2>
+          <a class="small" href="{% url 'admin:bookings_booking_change' b.pk %}">Open in Django Admin</a>
+        </div>
+        <div class="ss-card-body">
+          <dl class="ss-kv mb-4">
+            <dt>Service</dt><dd>{{ b.category.name }}</dd>
+            <dt>Customer</dt><dd>{{ b.customer }}</dd>
+            <dt>Provider</dt><dd>{{ b.worker.display_name }}</dd>
+            <dt>Scheduled</dt><dd>{{ b.scheduled_at|date:"D d M Y, h:i A" }}</dd>
+            <dt>Status</dt><dd>{% status_badge b.status b.get_status_display %}</dd>
+            <dt>Quoted price</dt><dd>₹{{ b.quoted_price|floatformat:2 }}</dd>
+            <dt>Final price</dt><dd>{% if b.final_price is not None %}₹{{ b.final_price|floatformat:2 }}{% else %}<span class="text-muted">Not recorded</span>{% endif %}</dd>
+            {% if b.cancel_reason %}<dt>Reason given</dt><dd>{{ b.cancel_reason }}</dd>{% endif %}
+            <dt>Job description</dt><dd>{{ b.description|linebreaksbr }}</dd>
+          </dl>
+          <h3 class="h6 mb-3">Booking timeline</h3>
+          {% if events %}
+          <ol class="ss-timeline">
+            {% for e in events %}
+            <li>
+              <div class="fw-semibold">{% if e.from_status %}{{ e.get_from_status_display }} → {% else %}Created as {% endif %}{{ e.get_to_status_display }}</div>
+              <time datetime="{{ e.created_at|date:'c' }}">{{ e.created_at|date:"d M Y, h:i A" }}</time>
+              <div class="small text-muted">{% if e.actor %}by {{ e.actor }}{% else %}by the system{% endif %}</div>
+              {% if e.note %}<div class="small">“{{ e.note }}”</div>{% endif %}
+            </li>
+            {% endfor %}
+          </ol>
+          {% else %}
+          <p class="small text-muted mb-0">No recorded events for this booking.</p>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+
+    <div class="col-lg-5">
+      <section class="ss-card mb-4" aria-labelledby="resTitle">
+        <div class="ss-card-header"><h2 id="resTitle">Update complaint</h2></div>
+        <div class="ss-card-body">
+          <ul class="small mb-3 ps-3">
+            <li><strong>Upheld</strong> – the complaint is confirmed and counts in the provider's Trust Score (complaint record, 15%).</li>
+            <li><strong>Dismissed</strong> – no effect on the Trust Score.</li>
+            <li><strong>Under review</strong> – still being checked; no effect yet. Resolved complaints can be re-opened by moving them back to Under review.</li>
+          </ul>
+          <p class="small text-muted">Both parties are notified of the change, and the provider's score is recalculated when a complaint is resolved.</p>
+          {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+          <form class="ss-form" method="post" action="{% url 'dashboard:admin_complaint' complaint.pk %}">
+            {% csrf_token %}
+            {% include "includes/form_field.html" with field=form.status %}
+            {% include "includes/form_field.html" with field=form.notes %}
+            <div class="d-flex flex-wrap gap-2">
+              <button class="btn btn-primary" type="submit" data-confirm="Save this decision? Upheld or dismissed complaints update the provider's Trust Score and notify both parties.">Save decision</button>
+              <a class="btn btn-soft" href="{% url 'dashboard:admin' %}">Back to dashboard</a>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section class="ss-card mb-4" aria-labelledby="wtTitle">
+        <div class="ss-card-header">
+          <h2 id="wtTitle">{{ b.worker.display_name }}'s current Trust Score</h2>
+        </div>
+        <div class="ss-card-body">
+          {% include "includes/trust_breakdown.html" with trust=worker_trust worker=b.worker %}
+          <div class="d-flex flex-wrap gap-2 mt-3">
+            <a class="btn btn-soft btn-sm" href="{{ b.worker.get_absolute_url }}">Public profile</a>
+            <a class="btn btn-soft btn-sm" href="{% url 'admin:workers_workerprofile_change' b.worker.pk %}">Provider in Django Admin</a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endwith %}
+{% endblock %}

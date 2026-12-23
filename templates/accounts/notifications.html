@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+
+{% block content %}
+<div class="container">
+  <header class="ss-page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+      <h1>Notifications</h1>
+      <p class="text-muted mb-0">{% if unread_count %}{{ unread_count }} unread notification{{ unread_count|pluralize }}.{% else %}You are all caught up.{% endif %}</p>
+    </div>
+    {% if unread_count %}
+    <form method="post" action="{% url 'accounts:notifications_mark_all' %}">
+      {% csrf_token %}
+      <button class="btn btn-soft" type="submit"><i class="bi bi-check2-all me-1" aria-hidden="true"></i>Mark all as read</button>
+    </form>
+    {% endif %}
+  </header>
+
+  <section class="ss-card" aria-label="Notification list">
+    {% if page.object_list %}
+    <ul class="ss-list">
+      {% for n in page %}
+      <li>
+        <a class="d-flex gap-3 align-items-start text-decoration-none text-reset" href="{% url 'accounts:notification_open' n.pk %}">
+          <span class="ss-icon-tile {% if not n.is_read %}accent{% endif %}"><i class="bi {% if n.is_read %}bi-bell{% else %}bi-bell-fill{% endif %}" aria-hidden="true"></i></span>
+          <span class="flex-grow-1">
+            <span class="d-block {% if not n.is_read %}fw-semibold{% endif %}">{{ n.message }}</span>
+            <span class="small text-muted"><time datetime="{{ n.created_at|date:'c' }}">{{ n.created_at|date:"j M Y, g:i A" }}</time> · {{ n.created_at|timesince }} ago</span>
+          </span>
+          {% if not n.is_read %}<span class="ss-chip ss-chip-new">Unread</span>{% else %}<span class="visually-hidden">Read</span>{% endif %}
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="ss-empty">
+      <span class="ss-icon-tile"><i class="bi bi-bell-slash" aria-hidden="true"></i></span>
+      <h2>No notifications yet</h2>
+      <p class="mb-3">Booking updates, reviews and verification decisions will appear here.</p>
+      <a class="btn btn-primary" href="{% url 'accounts:home' %}">Go to my dashboard</a>
+    </div>
+    {% endif %}
+  </section>
+
+  {% include "includes/pagination.html" with page=page %}
+</div>
+{% endblock %}

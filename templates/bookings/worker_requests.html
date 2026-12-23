@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% load servisure %}
+{% block title %}Job requests{% endblock %}
+{% block content %}
+<div class="container pb-5">
+  <header class="ss-page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+      <h1>Jobs</h1>
+      <p class="text-muted mb-0">Respond to new requests quickly. Completed jobs and on-time arrivals build your Trust Score; cancelling an accepted job lowers it.</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      {% if not worker.is_available %}<span class="ss-chip ss-chip-unavailable align-self-center"><i class="bi bi-pause-circle" aria-hidden="true"></i> Not accepting new requests</span>{% endif %}
+      <a class="btn btn-soft" href="{% url 'workers:edit_profile' %}"><i class="bi bi-gear me-1" aria-hidden="true"></i> Availability &amp; profile</a>
+    </div>
+  </header>
+
+  <nav class="ss-tabs" aria-label="Filter jobs by status">
+    {% for key, label, statuses in tabs %}
+      <a href="?tab={{ key }}" class="{% if key == tab %}active{% endif %}"{% if key == tab %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  {% if page.object_list %}
+  <div class="ss-card">
+    <ul class="ss-list">
+      {% for b in page %}
+      <li>
+        <div class="row g-3 align-items-start">
+          <div class="col-lg-7">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+              <a class="fw-bold text-decoration-none" href="{{ b.get_absolute_url }}">{{ b.reference }}</a>
+              {% status_badge b.status b.get_status_display %}
+              {% if b.is_demo %}<span class="ss-chip ss-chip-demo" title="Fictional demonstration booking">Demo</span>{% endif %}
+            </div>
+            <div class="fw-semibold">{{ b.category.name }} <span class="text-muted fw-normal">for {{ b.customer.first_name|default:"a customer" }}</span></div>
+            <div class="small text-muted d-flex flex-wrap gap-3 mt-1">
+              <span><i class="bi bi-calendar-event me-1" aria-hidden="true"></i><time datetime="{{ b.scheduled_at|date:'c' }}">{{ b.scheduled_at|date:"D j M Y, g:i A" }}</time></span>
+              <span><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{ b.area.name }}</span>
+              <span><i class="bi bi-currency-rupee" aria-hidden="true"></i>{% if b.final_price is not None %}{{ b.final_price|floatformat:0 }} final{% else %}{{ b.quoted_price|floatformat:0 }} quoted{% endif %}</span>
+            </div>
+            <p class="small mt-2 mb-0">{{ b.description|truncatechars:160 }}</p>
+            {% if b.contact_visible %}
+              <div class="small mt-2 d-flex flex-wrap gap-3">
+                <span><i class="bi bi-house-door me-1" aria-hidden="true"></i>{{ b.address }}</span>
+                {% if b.customer.phone %}<a href="tel:{{ b.customer.phone }}"><i class="bi bi-telephone me-1" aria-hidden="true"></i>{{ b.customer.phone }}</a>{% endif %}
+              </div>
+            {% elif b.status == "pending" %}
+              <div class="small text-muted mt-2"><i class="bi bi-lock me-1" aria-hidden="true"></i>Full address and phone are shared after you accept.</div>
+            {% endif %}
+          </div>
+          <div class="col-lg-5">
+            {% if b.status == "pending" %}
+              <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
+                <form method="post" action="{% url 'bookings:change' b.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="new_status" value="accepted">
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Accept</button>
+                </form>
+                <button type="button" class="btn btn-soft btn-sm" data-toggle-target="reject-{{ b.pk }}" aria-controls="reject-{{ b.pk }}"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Reject</button>
+                <a class="btn btn-link btn-sm text-decoration-none" href="{{ b.get_absolute_url }}">Details</a>
+              </div>
+              <form method="post" action="{% url 'bookings:change' b.pk %}" id="reject-{{ b.pk }}" class="d-none mt-3 ss-flag">
+                {% csrf_token %}
+                <input type="hidden" name="new_status" value="rejected">
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <label class="form-label small" for="reject-reason-{{ b.pk }}">Reason (optional, shown to the customer)</label>
+                <input type="text" class="form-control form-control-sm mb-2" name="reason" id="reject-reason-{{ b.pk }}" maxlength="255" placeholder="e.g. Fully booked on that day">
+                <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Reject booking {{ b.reference }}? The customer will be notified.">Confirm rejection</button>
+              </form>
+            {% else %}
+              <div class="d-flex justify-content-lg-end">
+                <a class="btn btn-soft btn-sm" href="{{ b.get_absolute_url }}">{% if b.status == "accepted" or b.status == "in_progress" %}Manage job{% else %}View details{% endif %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% include "includes/pagination.html" with page=page %}
+  {% else %}
+  <div class="ss-card">
+    <div class="ss-empty">
+      <div class="ss-icon-tile"><i class="bi bi-inbox" aria-hidden="true"></i></div>
+      {% if tab == "pending" %}
+        <h2>No new requests right now</h2>
+        <p>A complete profile with clear prices and service areas helps customers find you.</p>
+        <a class="btn btn-primary" href="{% url 'workers:edit_profile' %}">Improve my profile</a>
+      {% elif tab == "active" %}
+        <h2>No active jobs</h2>
+        <p>Accepted and in-progress jobs appear here.</p>
+        <a class="btn btn-soft" href="?tab=pending">See new requests</a>
+      {% elif tab == "completed" %}
+        <h2>No completed jobs yet</h2>
+        <p>After three completed jobs your Trust Score is shown to customers.</p>
+        <a class="btn btn-soft" href="{% url 'dashboard:trust_explained' %}">How the Trust Score works</a>
+      {% elif tab == "closed" %}
+        <h2>Nothing cancelled or rejected</h2>
+        <p>Keep it that way: worker cancellations after acceptance count against your score.</p>
+      {% else %}
+        <h2>No bookings yet</h2>
+        <p>Booking requests from customers will appear here.</p>
+        <a class="btn btn-primary" href="{% url 'workers:edit_profile' %}">Complete my profile</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

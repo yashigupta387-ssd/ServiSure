@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load servisure %}
+{% block title %}My complaints{% endblock %}
+{% block content %}
+<div class="container pb-5">
+  <header class="ss-page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+      <h1>My complaints</h1>
+      <p class="text-muted mb-0">Each complaint is reviewed by an administrator. It affects a provider's Trust Score only if it is upheld.</p>
+    </div>
+    <a class="btn btn-soft" href="{% url 'bookings:mine' %}?tab=all"><i class="bi bi-calendar-check me-1" aria-hidden="true"></i> My bookings</a>
+  </header>
+
+  {% if complaints %}
+  <div class="ss-card">
+    <div class="table-responsive">
+      <table class="table align-middle mb-0 ss-table-stack">
+        <caption class="visually-hidden">Complaints you have raised</caption>
+        <thead>
+          <tr>
+            <th scope="col">Complaint</th>
+            <th scope="col">Booking</th>
+            <th scope="col">Raised</th>
+            <th scope="col">Status</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in complaints %}
+          <tr>
+            <td data-label="Complaint"><div><a class="fw-semibold text-decoration-none" href="{% url 'complaints:detail' c.pk %}">#{{ c.pk }} · {{ c.get_complaint_type_display }}</a></div></td>
+            <td data-label="Booking">
+              <div>
+                <a href="{{ c.booking.get_absolute_url }}">{{ c.booking.reference }}</a>
+                <div class="small text-muted">{{ c.booking.category.name }} · {{ c.booking.worker.display_name }}</div>
+              </div>
+            </td>
+            <td data-label="Raised"><time datetime="{{ c.created_at|date:'c' }}">{{ c.created_at|date:"j M Y" }}</time></td>
+            <td data-label="Status">{% status_badge c.status c.get_status_display %}</td>
+            <td data-label="" class="text-end"><a class="btn btn-soft btn-sm" href="{% url 'complaints:detail' c.pk %}" aria-label="View complaint {{ c.pk }}">View <i class="bi bi-arrow-right" aria-hidden="true"></i></a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+  <div class="ss-card">
+    <div class="ss-empty">
+      <div class="ss-icon-tile"><i class="bi bi-emoji-smile" aria-hidden="true"></i></div>
+      <h2>No complaints raised</h2>
+      <p>If something goes wrong with an accepted booking, open the booking and choose “Raise a complaint”.</p>
+      <a class="btn btn-primary" href="{% url 'bookings:mine' %}?tab=all">Go to my bookings</a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

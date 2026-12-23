@@ -1,0 +1,8 @@
+{% load servisure %}{# usage: {% include "includes/score_pill.html" with worker=w %} #}
+{% if worker.trust_score is not None %}
+<span class="ss-score-pill band-{{ worker.trust_score|score_band }}" title="Trust Score {{ worker.trust_score }} of 100 – {{ worker.trust_confidence|confidence_label }}">
+  {{ worker.trust_score|floatformat:0 }}<small>Trust</small>
+</span>
+{% else %}
+<span class="ss-score-pill band-none" title="Fewer than 3 completed jobs – score not shown yet">Not Enough Data Yet</span>
+{% endif %}

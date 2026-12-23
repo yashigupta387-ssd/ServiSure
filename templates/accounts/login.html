@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block body_class %}page-auth{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="ss-auth">
+    <div class="ss-card">
+      <div class="ss-card-body p-4 p-md-5">
+        <div class="text-center mb-4">
+          <span class="ss-icon-tile mx-auto mb-3"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i></span>
+          <h1 class="h3 mb-1">Welcome back</h1>
+          <p class="text-muted mb-0">Log in to manage your bookings and jobs.</p>
+        </div>
+
+        <form class="ss-form" method="post" action="{% url 'accounts:login' %}" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+            <div class="alert alert-danger" role="alert">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>
+          {% endif %}
+          {% include "includes/form_field.html" with field=form.username %}
+          {% include "includes/form_field.html" with field=form.password %}
+          {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+          <button class="btn btn-primary btn-lg w-100 mt-2" type="submit">Log in</button>
+        </form>
+
+        <p class="text-center text-muted mt-4 mb-0">New to ServiSure? <a class="fw-semibold" href="{% url 'accounts:register' %}">Create an account</a></p>
+      </div>
+    </div>
+
+    <aside class="ss-card mt-3" aria-labelledby="demo-title">
+      <div class="ss-card-body py-3">
+        <h2 id="demo-title" class="h6 mb-2"><i class="bi bi-info-circle me-1 text-primary" aria-hidden="true"></i> Demo accounts <span class="ss-chip ss-chip-demo ms-1">Fictional</span></h2>
+        <p class="small text-muted mb-2">This is an academic demonstration. All demo accounts use the password <code>ServiSure@2026</code>.</p>
+        <dl class="ss-kv small mb-0">
+          <dt>Administrator</dt><dd><code>admin@servisure.demo</code></dd>
+          <dt>Customer</dt><dd><code>customer1@servisure.demo</code></dd>
+          <dt>Service provider</dt><dd><code>worker1@servisure.demo</code></dd>
+        </dl>
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+{% load servisure %}
+{% block title %}Booking {{ booking.reference }}{% endblock %}
+{% block content %}
+<div class="container pb-5">
+  <header class="ss-page-header">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb small mb-2">
+        {% if side == "customer" %}
+          <li class="breadcrumb-item"><a href="{% url 'bookings:mine' %}">My bookings</a></li>
+        {% elif side == "worker" %}
+          <li class="breadcrumb-item"><a href="{% url 'bookings:requests' %}">Jobs</a></li>
+        {% else %}
+          <li class="breadcrumb-item"><a href="{% url 'dashboard:admin' %}">Admin dashboard</a></li>
+        {% endif %}
+        <li class="breadcrumb-item active" aria-current="page">{{ booking.reference }}</li>
+      </ol>
+    </nav>
+    <div class="d-flex flex-wrap align-items-center gap-3">
+      <h1 class="mb-0">Booking {{ booking.reference }}</h1>
+      {% status_badge booking.status booking.get_status_display %}
+      {% if booking.is_demo %}<span class="ss-chip ss-chip-demo" title="Fictional demonstration booking">Demo</span>{% endif %}
+    </div>
+    <p class="text-muted mb-0 mt-1">{{ booking.category.name }} · requested {{ booking.created_at|date:"j M Y, g:i A" }}</p>
+  </header>
+
+  <div class="row g-4">
+    <div class="col-lg-8 d-grid gap-4 align-content-start">
+
+      {# ---------- Next step / actions ---------- #}
+      {% if actions or cancel_blocked %}
+      <section class="ss-card" aria-labelledby="actions-title">
+        <div class="ss-card-header"><h2 id="actions-title"><i class="bi bi-lightning-charge me-1 text-warning" aria-hidden="true"></i> What would you like to do?</h2></div>
+        <div class="ss-card-body">
+          <div class="d-flex flex-wrap gap-2">
+            {% for a in actions %}
+              {% if a.status == "accepted" or a.status == "in_progress" %}
+                <form method="post" action="{% url 'bookings:change' booking.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="new_status" value="{{ a.status }}">
+                  <button type="submit" class="btn btn-primary"><i class="bi {% if a.status == 'accepted' %}bi-check2{% else %}bi-play-fill{% endif %} me-1" aria-hidden="true"></i>{{ a.label }}</button>
+                </form>
+              {% elif a.status == "completed" %}
+                <button type="button" class="btn btn-accent" data-toggle-target="act-completed" aria-controls="act-completed"><i class="bi bi-patch-check me-1" aria-hidden="true"></i>{{ a.label }}</button>
+              {% elif a.status == "rejected" %}
+                <button type="button" class="btn btn-soft" data-toggle-target="act-rejected" aria-controls="act-rejected"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>{{ a.label }}</button>
+              {% elif a.status == "cancelled" and not cancel_blocked %}
+                <button type="button" class="btn btn-outline-danger" data-toggle-target="act-cancelled" aria-controls="act-cancelled"><i class="bi bi-slash-circle me-1" aria-hidden="true"></i>{{ a.label }}</button>
+              {% endif %}
+            {% endfor %}
+          </div>
+
+          {% for a in actions %}
+            {% if a.status == "completed" %}
+              <form method="post" action="{% url 'bookings:change' booking.pk %}" id="act-completed" class="d-none mt-3 ss-flag info">
+                {% csrf_token %}
+                <input type="hidden" name="new_status" value="completed">
+                <label class="form-label" for="final-price">Final price charged (₹) <span class="text-danger" aria-hidden="true">*</span></label>
+                <div class="d-flex flex-wrap gap-2 align-items-start">
+                  <input type="number" class="form-control" style="max-width:200px" name="final_price" id="final-price" min="0" max="999999.99" step="0.01" value="{{ booking.quoted_price|stringformat:'s' }}" required aria-describedby="final-price-help">
+                  <button type="submit" class="btn btn-primary" data-confirm="Mark booking {{ booking.reference }} as completed with this final price?">Confirm completion</button>
+                </div>
+                <div class="form-text" id="final-price-help">Quoted price was ₹{{ booking.quoted_price|floatformat:0 }}. Charging what was agreed counts towards your pricing-consistency score.</div>
+              </form>
+            {% elif a.status == "rejected" %}
+              <form method="post" action="{% url 'bookings:change' booking.pk %}" id="act-rejected" class="d-none mt-3 ss-flag">
+                {% csrf_token %}
+                <input type="hidden" name="new_status" value="rejected">
+                <label class="form-label" for="reject-reason">Reason (optional, shown to the customer)</label>
+                <div class="d-flex flex-wrap gap-2 align-items-start">
+                  <input type="text" class="form-control" style="max-width:420px" name="reason" id="reject-reason" maxlength="255" placeholder="e.g. Fully booked on that day">
+                  <button type="submit" class="btn btn-outline-danger" data-confirm="Reject booking {{ booking.reference }}? The customer will be notified.">Confirm rejection</button>
+                </div>
+              </form>
+            {% elif a.status == "cancelled" and not cancel_blocked %}
+              <form method="post" action="{% url 'bookings:change' booking.pk %}" id="act-cancelled" class="d-none mt-3 ss-flag danger">
+                {% csrf_token %}
+                <input type="hidden" name="new_status" value="cancelled">
+                <label class="form-label" for="cancel-reason">Reason for cancelling{% if side == "worker" and booking.status == "accepted" %} <span class="text-danger" aria-hidden="true">*</span>{% else %} (optional){% endif %}</label>
+                <div class="d-flex flex-wrap gap-2 align-items-start">
+                  <input type="text" class="form-control" style="max-width:420px" name="reason" id="cancel-reason" maxlength="255"{% if side == "worker" and booking.status == "accepted" %} required{% endif %} aria-describedby="cancel-help">
+                  <button type="submit" class="btn btn-danger" data-confirm="Cancel booking {{ booking.reference }}? This cannot be undone.">Confirm cancellation</button>
+                </div>
+                <div class="form-text" id="cancel-help">
+                  {% if side == "worker" %}Cancelling an accepted job counts against your cancellation record in the Trust Score.{% else %}The provider will be notified. Cancelling does not cost you anything.{% endif %}
+                </div>
+              </form>
+            {% endif %}
+          {% endfor %}
+
+          {% if cancel_blocked %}
+            <div class="ss-flag mt-3" role="note">
+              <strong><i class="bi bi-clock-history me-1" aria-hidden="true"></i>Cancellation is closed for this booking.</strong>
+              An accepted booking can be cancelled only up to {{ SERVISURE.CUSTOMER_CANCEL_MIN_HOURS }} hours before the scheduled time, so providers are not left with a wasted trip.
+              Please contact the provider directly{% if can_complain %}, or raise a complaint if there is a problem{% endif %}.
+            </div>
+          {% endif %}
+        </div>
+      </section>
+      {% endif %}
+
+      {# ---------- Cancellation / rejection info ---------- #}
+      {% if booking.status == "cancelled" %}
+        <div class="ss-flag danger" role="note">
+          <strong>Cancelled by the {% if booking.cancelled_by %}{{ booking.get_cancelled_by_display|lower }}{% else %}system{% endif %}</strong>{% if booking.closed_at %} on {{ booking.closed_at|date:"j M Y, g:i A" }}{% endif %}.
+          {% if booking.cancel_reason %}<div class="mt-1">Reason: “{{ booking.cancel_reason }}”</div>{% endif %}
+        </div>
+      {% elif booking.status == "rejected" %}
+        <div class="ss-flag danger" role="note">
+          <strong>The provider could not take this booking</strong>{% if booking.closed_at %} ({{ booking.closed_at|date:"j M Y, g:i A" }}){% endif %}.
+          {% if booking.cancel_reason %}<div class="mt-1">Reason: “{{ booking.cancel_reason }}”</div>{% endif %}
+          {% if side == "customer" %}<div class="mt-1"><a href="{% url 'workers:search' %}?category={{ booking.category.slug }}">Find another {{ booking.category.name|lower }} provider</a></div>{% endif %}
+        </div>
+      {% endif %}
+
+      {# ---------- Service details ---------- #}
+      <section class="ss-card" aria-labelledby="details-title">
+        <div class="ss-card-header"><h2 id="details-title">Service details</h2></div>
+        <div class="ss-card-body">
+          <dl class="ss-kv">
+            <dt>Service</dt><dd>{{ booking.category.name }}</dd>
+            <dt>Scheduled for</dt><dd><time datetime="{{ booking.scheduled_at|date:'c' }}">{{ booking.scheduled_at|date:"l j F Y, g:i A" }}</time></dd>
+            <dt>Locality</dt><dd>{{ booking.area.name }}{% if booking.area.zone %} <span class="text-muted">· {{ booking.area.zone }}</span>{% endif %}</dd>
+            <dt>Address</dt>
+            <dd>
+              {% if show_contact %}{{ booking.address }}
+              {% else %}<span class="text-muted"><i class="bi bi-lock me-1" aria-hidden="true"></i>{% if side == "worker" %}Shared once you accept the request.{% else %}Visible to the provider only after acceptance.{% endif %}</span>{% endif %}
+            </dd>
+            <dt>Work needed</dt><dd>{{ booking.description|linebreaksbr }}</dd>
+          </dl>
+        </div>
+      </section>
+
+      {# ---------- Review ---------- #}
+      {% if review or can_review %}
+      <section class="ss-card" aria-labelledby="review-title">
+        <div class="ss-card-header"><h2 id="review-title">Review</h2></div>
+        <div class="ss-card-body">
+          {% if review %}
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+              {% stars review.rating %}
+              <span class="fw-semibold">{{ review.rating }} / 5</span>
+              <span class="text-muted small">· {{ review.created_at|date:"j M Y" }}</span>
+              {% if not review.is_visible %}<span class="ss-chip ss-chip-unavailable"><i class="bi bi-eye-slash" aria-hidden="true"></i> Hidden by moderator</span>{% endif %}
+            </div>
+            <p class="mb-2">{{ review.comment|linebreaksbr }}</p>
+            <div class="d-flex flex-wrap gap-2 small">
+              <span class="ss-chip"><i class="bi {% if review.arrived_on_time %}bi-check-circle text-success{% else %}bi-x-circle text-danger{% endif %}" aria-hidden="true"></i> Arrived on time: {{ review.arrived_on_time|yesno:"Yes,No" }}</span>
+              <span class="ss-chip"><i class="bi {% if review.price_as_agreed %}bi-check-circle text-success{% else %}bi-x-circle text-danger{% endif %}" aria-hidden="true"></i> Price as agreed: {{ review.price_as_agreed|yesno:"Yes,No" }}</span>
+            </div>
+          {% elif can_review %}
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+              <div>
+                <div class="fw-semibold">How did it go?</div>
+                <p class="text-muted small mb-0">Your verified review updates {{ booking.worker.user.first_name|default:"the provider" }}'s Trust Score and helps other customers choose.</p>
+              </div>
+              <a class="btn btn-accent" href="{% url 'reviews:create' booking.pk %}"><i class="bi bi-star me-1" aria-hidden="true"></i> Write a review</a>
+            </div>
+          {% endif %}
+        </div>
+      </section>
+      {% endif %}
+
+      {# ---------- History ---------- #}
+      <section class="ss-card" aria-labelledby="history-title">
+        <div class="ss-card-header"><h2 id="history-title">History</h2></div>
+        <div class="ss-card-body">
+          <ol class="ss-timeline">
+            {% for e in events %}
+            <li>
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="fw-semibold">{% if not e.from_status %}Booking requested{% else %}{{ e.get_to_status_display }}{% endif %}</span>
+                <span class="small text-muted">by {% if e.actor_id and e.actor_id == booking.customer_id %}customer{% elif e.actor_id and e.actor_id == booking.worker.user_id %}provider{% elif e.actor_id %}administrator{% else %}system{% endif %}</span>
+              </div>
+              {% if e.note %}<div class="small">“{{ e.note }}”</div>{% endif %}
+              <time datetime="{{ e.created_at|date:'c' }}">{{ e.created_at|date:"j M Y, g:i A" }}</time>
+            </li>
+            {% empty %}
+            <li><span class="text-muted small">No history recorded.</span></li>
+            {% endfor %}
+          </ol>
+        </div>
+      </section>
+    </div>
+
+    {# ---------- Sidebar ---------- #}
+    <aside class="col-lg-4 d-grid gap-4 align-content-start" aria-label="Booking summary">
+      <section class="ss-card" aria-labelledby="price-title">
+        <div class="ss-card-body">
+          <h2 class="h6 text-muted text-uppercase small mb-3" id="price-title">Price</h2>
+          <dl class="ss-kv">
+            <dt>Quoted</dt><dd>₹{{ booking.quoted_price|floatformat:0 }}</dd>
+            <dt>Final</dt><dd>{% if booking.final_price is not None %}<span class="fw-bold">₹{{ booking.final_price|floatformat:0 }}</span>{% else %}<span class="text-muted">Set on completion</span>{% endif %}</dd>
+          </dl>
+          <p class="small text-muted mt-3 mb-0"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Prices are indicative. ServiSure does not process payments; pay the provider directly.</p>
+        </div>
+      </section>
+
+      {% if side != "worker" %}
+      <section class="ss-card" aria-labelledby="provider-title">
+        <div class="ss-card-body">
+          <h2 class="h6 text-muted text-uppercase small mb-3" id="provider-title">Provider</h2>
+          <div class="d-flex align-items-center gap-3">
+            {% if booking.worker.photo %}<img class="ss-avatar" src="{{ booking.worker.photo.url }}" alt="">{% else %}<span class="ss-avatar">{{ booking.worker.user.initials }}</span>{% endif %}
+            <div class="flex-grow-1 min-w-0">
+              <a class="fw-semibold text-decoration-none" href="{{ booking.worker.get_absolute_url }}">{{ booking.worker.display_name }}</a>
+              {% if booking.worker.headline %}<div class="small text-muted text-truncate">{{ booking.worker.headline }}</div>{% endif %}
+            </div>
+            {% include "includes/score_pill.html" with worker=booking.worker %}
+          </div>
+          <div class="mt-3 small">
+            {% if booking.contact_visible %}
+              {% if booking.worker.user.phone %}<a class="btn btn-soft btn-sm" href="tel:{{ booking.worker.user.phone }}"><i class="bi bi-telephone me-1" aria-hidden="true"></i>{{ booking.worker.user.phone }}</a>{% else %}<span class="text-muted">No phone number on file.</span>{% endif %}
+            {% else %}
+              <span class="text-muted"><i class="bi bi-lock me-1" aria-hidden="true"></i>Phone number is shown while the booking is accepted, in progress or completed.</span>
+            {% endif %}
+          </div>
+        </div>
+      </section>
+      {% endif %}
+
+      {% if side != "customer" %}
+      <section class="ss-card" aria-labelledby="customer-title">
+        <div class="ss-card-body">
+          <h2 class="h6 text-muted text-uppercase small mb-3" id="customer-title">Customer</h2>
+          <div class="d-flex align-items-center gap-3">
+            <span class="ss-avatar">{{ booking.customer.initials }}</span>
+            <div class="fw-semibold">{% if show_contact %}{{ booking.customer.get_full_name|default:booking.customer.first_name }}{% else %}{{ booking.customer.first_name }}{% endif %}</div>
+          </div>
+          <div class="mt-3 small">
+            {% if show_contact %}
+              {% if booking.customer.phone %}<a class="btn btn-soft btn-sm" href="tel:{{ booking.customer.phone }}"><i class="bi bi-telephone me-1" aria-hidden="true"></i>{{ booking.customer.phone }}</a>{% else %}<span class="text-muted">No phone number on file.</span>{% endif %}
+            {% else %}
+              <span class="text-muted"><i class="bi bi-lock me-1" aria-hidden="true"></i>Address and phone are shared after you accept.</span>
+            {% endif %}
+          </div>
+        </div>
+      </section>
+      {% endif %}
+
+      {% if side == "customer" %}
+      <section class="ss-card" aria-labelledby="complaints-title">
+        <div class="ss-card-body">
+          <h2 class="h6 text-muted text-uppercase small mb-3" id="complaints-title">Problems with this booking?</h2>
+          {% if complaints %}
+            <ul class="list-unstyled mb-3 d-grid gap-2">
+              {% for c in complaints %}
+              <li class="d-flex justify-content-between align-items-center gap-2">
+                <a class="small text-decoration-none" href="{% url 'complaints:detail' c.pk %}">#{{ c.pk }} · {{ c.get_complaint_type_display }}</a>
+                {% status_badge c.status c.get_status_display %}
+              </li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+          {% if can_complain %}
+            <p class="small text-muted">An administrator reviews every complaint. It affects the provider's score only if it is upheld.</p>
+            <a class="btn btn-soft btn-sm" href="{% url 'complaints:create' booking.pk %}"><i class="bi bi-flag me-1" aria-hidden="true"></i>Raise a complaint</a>
+          {% elif not complaints %}
+            <p class="small text-muted mb-0">You can raise a complaint once the provider has accepted the booking.</p>
+          {% endif %}
+        </div>
+      </section>
+      {% endif %}
+    </aside>
+  </div>
+</div>
+{% endblock %}

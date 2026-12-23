@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load servisure %}
+{% block title %}My reviews{% endblock %}
+{% block content %}
+<div class="container pb-5">
+  <header class="ss-page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+      <h1>Reviews I have written</h1>
+      <p class="text-muted mb-0">Each review is tied to a completed booking and helps other customers choose with confidence.</p>
+    </div>
+    <a class="btn btn-soft" href="{% url 'bookings:mine' %}?tab=completed"><i class="bi bi-calendar-check me-1" aria-hidden="true"></i> Completed bookings</a>
+  </header>
+
+  {% if page.object_list %}
+  <div class="ss-card">
+    <div class="ss-card-body">
+      {% for r in page %}
+      <article class="ss-review">
+        <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            {% stars r.rating %}
+            <a class="fw-semibold text-decoration-none" href="{{ r.worker.get_absolute_url }}">{{ r.worker.display_name }}</a>
+            <span class="small text-muted">· {{ r.booking.category.name }}</span>
+          </div>
+          <div class="small text-muted"><time datetime="{{ r.created_at|date:'c' }}">{{ r.created_at|date:"j M Y" }}</time> · <a href="{% url 'bookings:detail' r.booking_id %}">{{ r.booking.reference }}</a></div>
+        </div>
+        <p class="mb-2">{{ r.comment|linebreaksbr }}</p>
+        <div class="d-flex flex-wrap gap-2">
+          <span class="ss-chip"><i class="bi {% if r.arrived_on_time %}bi-check-circle text-success{% else %}bi-x-circle text-danger{% endif %}" aria-hidden="true"></i> On time: {{ r.arrived_on_time|yesno:"Yes,No" }}</span>
+          <span class="ss-chip"><i class="bi {% if r.price_as_agreed %}bi-check-circle text-success{% else %}bi-x-circle text-danger{% endif %}" aria-hidden="true"></i> Price as agreed: {{ r.price_as_agreed|yesno:"Yes,No" }}</span>
+          {% if not r.is_visible %}<span class="ss-chip ss-chip-unavailable" title="Hidden by an administrator after moderation."><i class="bi bi-eye-slash" aria-hidden="true"></i> Hidden by moderator</span>{% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+  {% include "includes/pagination.html" with page=page %}
+  {% else %}
+  <div class="ss-card">
+    <div class="ss-empty">
+      <div class="ss-icon-tile"><i class="bi bi-pencil-square" aria-hidden="true"></i></div>
+      <h2>You have not written any reviews yet</h2>
+      <p>After a provider completes your job, open the booking and share how it went.</p>
+      <a class="btn btn-primary" href="{% url 'bookings:mine' %}?tab=completed">See completed bookings</a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% load servisure %}
+{% block title %}Book {{ worker.display_name }}{% endblock %}
+{% block content %}
+<div class="container pb-5">
+  <header class="ss-page-header">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb small mb-2">
+        <li class="breadcrumb-item"><a href="{% url 'workers:search' %}">Find providers</a></li>
+        <li class="breadcrumb-item"><a href="{{ worker.get_absolute_url }}">{{ worker.display_name }}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Book</li>
+      </ol>
+    </nav>
+    <h1>Request a booking</h1>
+    <p class="text-muted mb-0">Tell {{ worker.user.first_name|default:worker.display_name }} what you need. They will accept or decline, and you will be notified.</p>
+  </header>
+
+  <div class="row g-4">
+    <div class="col-lg-7 order-2 order-lg-1">
+      <div class="ss-card">
+        <div class="ss-card-body">
+          {% if not worker.is_available %}
+            <div class="ss-flag mb-3" role="status"><i class="bi bi-pause-circle me-1" aria-hidden="true"></i>This provider is not accepting new requests at the moment. You can <a href="{% url 'workers:search' %}">find another provider</a>.</div>
+          {% endif %}
+          <form method="post" class="ss-form">
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+              <div class="alert alert-danger" role="alert">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>
+            {% endif %}
+            <div class="row g-0 gx-3">
+              <div class="col-md-6">{% include "includes/form_field.html" with field=form.category %}</div>
+              <div class="col-md-6">{% include "includes/form_field.html" with field=form.area %}</div>
+            </div>
+            {% include "includes/form_field.html" with field=form.scheduled_at %}
+            {% include "includes/form_field.html" with field=form.address %}
+            {% include "includes/form_field.html" with field=form.description %}
+            <div class="ss-flag info small mb-3">
+              <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Your full address and phone number are shared with the provider <strong>only after they accept</strong> the request.
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              <button type="submit" class="btn btn-primary btn-lg"{% if not worker.is_available %} disabled{% endif %}><i class="bi bi-send me-1" aria-hidden="true"></i> Send booking request</button>
+              <a class="btn btn-link text-decoration-none" href="{{ worker.get_absolute_url }}">Back to profile</a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <aside class="col-lg-5 order-1 order-lg-2" aria-label="Provider summary">
+      <div class="ss-sticky d-grid gap-3">
+        <div class="ss-card">
+          <div class="ss-card-body">
+            <div class="d-flex gap-3 align-items-center mb-3">
+              {% if worker.photo %}<img class="ss-avatar ss-avatar-lg" style="width:56px;height:56px" src="{{ worker.photo.url }}" alt="">{% else %}<span class="ss-avatar" style="width:56px;height:56px;font-size:1.1rem">{{ worker.user.initials }}</span>{% endif %}
+              <div class="flex-grow-1 min-w-0">
+                <h2 class="h5 mb-0 text-truncate"><a class="text-decoration-none" href="{{ worker.get_absolute_url }}">{{ worker.display_name }}</a></h2>
+                {% if worker.headline %}<div class="small text-muted text-truncate">{{ worker.headline }}</div>{% endif %}
+              </div>
+              {% include "includes/score_pill.html" with worker=worker %}
+            </div>
+            <div class="d-flex flex-wrap gap-1 mb-3">
+              {% if worker.is_verified %}<span class="ss-chip ss-chip-verified"><i class="bi bi-patch-check-fill" aria-hidden="true"></i> Verified</span>{% endif %}
+              {% if worker.is_new_provider %}<span class="ss-chip ss-chip-new"><i class="bi bi-stars" aria-hidden="true"></i> New provider</span>{% endif %}
+              {% if worker.is_demo %}<span class="ss-chip ss-chip-demo" title="Fictional demonstration profile">Demo</span>{% endif %}
+            </div>
+            <div class="ss-worker-meta mb-3">
+              <span>{% if worker.review_count %}{% stars worker.avg_rating %} {{ worker.avg_rating|floatformat:1 }} ({{ worker.review_count }}){% else %}<i class="bi bi-star" aria-hidden="true"></i> No reviews yet{% endif %}</span>
+              <span><i class="bi bi-check2-circle" aria-hidden="true"></i> {{ worker.completed_jobs }} job{{ worker.completed_jobs|pluralize }}</span>
+            </div>
+            <h3 class="h6 text-muted text-uppercase small mb-2">Indicative prices</h3>
+            <ul class="list-unstyled mb-0 small">
+              {% for s in worker.services.all %}
+                <li class="d-flex justify-content-between py-1 border-bottom"><span>{{ s.category.name }}</span><span class="fw-semibold">₹{{ s.price|floatformat:0 }} <span class="text-muted fw-normal">{{ s.get_price_unit_display }}</span></span></li>
+              {% empty %}
+                <li class="d-flex justify-content-between py-1"><span>Starting price</span><span class="fw-semibold">₹{{ worker.base_price|floatformat:0 }}</span></li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+        <div class="ss-card">
+          <div class="ss-card-body small">
+            <h2 class="h6 mb-2"><i class="bi bi-info-circle me-1 text-primary" aria-hidden="true"></i>Good to know</h2>
+            <ul class="mb-0 ps-3 text-muted">
+              <li>Prices are indicative. The provider confirms the final price when the job is completed.</li>
+              <li>There is no online payment on ServiSure. You pay the provider directly.</li>
+              <li>You can cancel freely while the request is pending, and up to {{ SERVISURE.CUSTOMER_CANCEL_MIN_HOURS }} hours before the scheduled time once it is accepted.</li>
+              <li>After completion you can leave one verified review, which updates the provider's Trust Score.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}

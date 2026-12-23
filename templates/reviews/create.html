@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% load servisure %}
+{% block title %}Review {{ booking.worker.display_name }}{% endblock %}
+{% block content %}
+<div class="container pb-5">
+  <header class="ss-page-header">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb small mb-2">
+        <li class="breadcrumb-item"><a href="{% url 'bookings:mine' %}">My bookings</a></li>
+        <li class="breadcrumb-item"><a href="{{ booking.get_absolute_url }}">{{ booking.reference }}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Review</li>
+      </ol>
+    </nav>
+    <h1>Rate your experience</h1>
+    <p class="text-muted mb-0">{{ booking.category.name }} by <a href="{{ booking.worker.get_absolute_url }}">{{ booking.worker.display_name }}</a>{% if booking.completed_at %} · completed {{ booking.completed_at|date:"j M Y" }}{% endif %}</p>
+  </header>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="ss-card">
+        <div class="ss-card-body">
+          <form method="post" class="ss-form">
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+              <div class="alert alert-danger" role="alert">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>
+            {% endif %}
+
+            <fieldset class="mb-4"{% if form.rating.errors %} aria-describedby="rating-errors"{% endif %}>
+              <legend class="form-label fs-6">{{ form.rating.label }} <span class="text-danger" aria-hidden="true">*</span></legend>
+              <div class="ss-rating-input">
+                {% for v in "54321" %}
+                  <input type="radio" name="{{ form.rating.html_name }}" id="rating-{{ v }}" value="{{ v }}" required{% if form.rating.value|stringformat:"s" == v %} checked{% endif %}>
+                  <label for="rating-{{ v }}" title="{{ v }} star{{ v|pluralize }}"><i class="bi bi-star-fill" aria-hidden="true"></i><span class="visually-hidden">{{ v }} star{{ v|pluralize }}</span></label>
+                {% endfor %}
+              </div>
+              {% if form.rating.errors %}<ul class="errorlist" id="rating-errors" role="alert">{% for e in form.rating.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+            </fieldset>
+
+            {% include "includes/form_field.html" with field=form.comment %}
+
+            <div class="row g-3 mb-2">
+              {% for f in form %}{% if f.name == "arrived_on_time" or f.name == "price_as_agreed" %}
+              <div class="col-sm-6">
+                <fieldset{% if f.errors %} aria-describedby="{{ f.name }}-errors"{% endif %}>
+                  <legend class="form-label fs-6">{{ f.label }} <span class="text-danger" aria-hidden="true">*</span></legend>
+                  <div class="ss-yesno">
+                    <label><input type="radio" name="{{ f.html_name }}" value="True" required{% if f.value|stringformat:"s" == "True" %} checked{% endif %}> <i class="bi bi-hand-thumbs-up" aria-hidden="true"></i> Yes</label>
+                    <label><input type="radio" name="{{ f.html_name }}" value="False" required{% if f.value|stringformat:"s" == "False" %} checked{% endif %}> <i class="bi bi-hand-thumbs-down" aria-hidden="true"></i> No</label>
+                  </div>
+                  {% if f.errors %}<ul class="errorlist" id="{{ f.name }}-errors" role="alert">{% for e in f.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </fieldset>
+              </div>
+              {% endif %}{% endfor %}
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 align-items-center mt-4">
+              <button type="submit" class="btn btn-primary btn-lg" data-confirm="Publish this review? You can review a booking only once and cannot edit it later."><i class="bi bi-send me-1" aria-hidden="true"></i> Publish review</button>
+              <a class="btn btn-link text-decoration-none" href="{{ booking.get_absolute_url }}">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <aside class="col-lg-5" aria-label="How reviews are used">
+      <div class="ss-sticky d-grid gap-3">
+        <div class="ss-card">
+          <div class="ss-card-body">
+            <div class="d-flex gap-3 align-items-center mb-3">
+              {% if booking.worker.photo %}<img class="ss-avatar" src="{{ booking.worker.photo.url }}" alt="">{% else %}<span class="ss-avatar">{{ booking.worker.user.initials }}</span>{% endif %}
+              <div class="flex-grow-1 min-w-0">
+                <div class="fw-semibold text-truncate">{{ booking.worker.display_name }}</div>
+                <div class="small text-muted">{{ booking.reference }} · {{ booking.category.name }}</div>
+              </div>
+              {% include "includes/score_pill.html" with worker=booking.worker %}
+            </div>
+            <dl class="ss-kv small mb-0">
+              <dt>Quoted price</dt><dd>₹{{ booking.quoted_price|floatformat:0 }}</dd>
+              <dt>Final price</dt><dd>{% if booking.final_price is not None %}₹{{ booking.final_price|floatformat:0 }}{% else %}—{% endif %}</dd>
+            </dl>
+          </div>
+        </div>
+        <div class="ss-card">
+          <div class="ss-card-body small">
+            <h2 class="h6 mb-2"><i class="bi bi-patch-check me-1 text-primary" aria-hidden="true"></i>A verified review</h2>
+            <ul class="mb-0 ps-3 text-muted">
+              <li>Your star rating feeds the <strong>customer feedback</strong> part of the Trust Score.</li>
+              <li>“Arrived on time” feeds <strong>punctuality</strong>, and “Price as agreed” feeds <strong>pricing transparency</strong>.</li>
+              <li>Only one review is allowed per completed booking, so every review comes from a real job.</li>
+              <li>Please be factual and fair. Administrators can hide reviews that break the rules.</li>
+            </ul>
+            <a class="d-inline-block mt-2" href="{% url 'dashboard:trust_explained' %}">How the Trust Score works <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}

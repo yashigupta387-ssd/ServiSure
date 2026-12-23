@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load servisure %}
+{% block title %}Complaints{% endblock %}
+{% block body_class %}page-admin-complaints{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <nav aria-label="Breadcrumb" class="small mb-2">
+    <a href="{% url 'dashboard:admin' %}">Admin dashboard</a> / <span aria-current="page">Complaints</span>
+  </nav>
+  <header class="ss-page-header pt-0">
+    <h1>Complaints</h1>
+    <p class="text-muted mb-0">A complaint is an allegation. Only complaints marked <strong>Upheld</strong> count in a provider's Trust Score.</p>
+  </header>
+
+  <nav class="ss-tabs" aria-label="Filter complaints by status">
+    <a href="{% url 'dashboard:admin_complaints' %}" class="{% if not status %}active{% endif %}" {% if not status %}aria-current="page"{% endif %}>All</a>
+    {% for value, label in statuses %}
+    <a href="{% url 'dashboard:admin_complaints' %}?status={{ value }}" class="{% if status == value %}active{% endif %}" {% if status == value %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  {% if complaints %}
+  <div class="ss-card">
+    <div class="table-responsive">
+      <table class="table ss-table-stack align-middle mb-0">
+        <caption class="visually-hidden">Complaints, newest first</caption>
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">Type</th>
+            <th scope="col">Booking</th>
+            <th scope="col">Provider</th>
+            <th scope="col">Raised by</th>
+            <th scope="col">Date</th>
+            <th scope="col">Status</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in complaints %}
+          <tr>
+            <td data-label="#">{{ c.pk }}</td>
+            <td data-label="Type">{{ c.get_complaint_type_display }}</td>
+            <td data-label="Booking">{{ c.booking.reference }}</td>
+            <td data-label="Provider">{{ c.booking.worker.display_name }}</td>
+            <td data-label="Raised by">{{ c.raised_by }}</td>
+            <td data-label="Date">{{ c.created_at|date:"d M Y" }}</td>
+            <td data-label="Status">{% status_badge c.status c.get_status_display %}</td>
+            <td data-label=""><a class="btn btn-soft btn-sm" href="{% url 'dashboard:admin_complaint' c.pk %}">{% if c.is_resolved %}View{% else %}Review{% endif %}<span class="visually-hidden"> complaint #{{ c.pk }}</span></a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% if complaints|length == 100 %}<p class="small text-muted mt-2">Showing the 100 most recent. Use <a href="{% url 'admin:complaints_complaint_changelist' %}">Django Admin</a> for the full list.</p>{% endif %}
+  {% else %}
+  <div class="ss-card ss-empty">
+    <span class="ss-icon-tile"><i class="bi bi-flag" aria-hidden="true"></i></span>
+    <h2>No complaints{% if status %} with this status{% endif %}</h2>
+    <p class="mb-0">Complaints raised by customers on their bookings appear here.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

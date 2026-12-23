@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% load servisure %}
+
+{% block title %}Edit provider profile{% endblock %}
+
+{% block content %}
+<header class="ss-page-header">
+  <div class="container">
+    <nav aria-label="Breadcrumb">
+      <ol class="breadcrumb small mb-2">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:worker' %}">Dashboard</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Edit profile</li>
+      </ol>
+    </nav>
+    <h1>Your provider profile</h1>
+    <p class="text-muted mb-0">This is what customers see when they find you. Your phone number, address and documents are never shown publicly.</p>
+  </div>
+</header>
+
+<div class="container pb-5">
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <form method="post" enctype="multipart/form-data" class="ss-form" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger" role="alert">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>
+        {% endif %}
+
+        <section class="ss-card mb-4" aria-labelledby="basicsHeading">
+          <div class="ss-card-header"><h2 id="basicsHeading">Profile basics</h2></div>
+          <div class="ss-card-body">
+            <div class="d-flex flex-column flex-sm-row gap-3 align-items-sm-start mb-3">
+              {% if worker.photo %}
+                <img class="ss-avatar ss-avatar-lg" style="object-fit:cover" src="{{ worker.photo.url }}" alt="Your current profile photo">
+              {% else %}
+                <span class="ss-avatar ss-avatar-lg" aria-hidden="true">{{ worker.user.initials }}</span>
+              {% endif %}
+              <div class="flex-grow-1">
+                <label class="form-label" for="{{ form.photo.id_for_label }}">{% if worker.photo %}Replace photo{% else %}Profile photo{% endif %}</label>
+                <input type="file" name="{{ form.photo.html_name }}" id="{{ form.photo.id_for_label }}" accept="image/jpeg,image/png,image/webp" aria-describedby="photoHelp">
+                <div class="form-text" id="photoHelp">JPG, PNG or WebP, up to 2 MB. It is resized to 600 × 600 and photo metadata is removed.</div>
+                {% if worker.photo %}
+                  <div class="form-check mt-2">
+                    <input type="checkbox" name="{{ form.photo.html_name }}-clear" id="{{ form.photo.html_name }}-clear_id">
+                    <label class="form-check-label small" for="{{ form.photo.html_name }}-clear_id">Remove current photo</label>
+                  </div>
+                {% endif %}
+                {% if form.photo.errors %}<ul class="errorlist" role="alert">{% for e in form.photo.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+              </div>
+            </div>
+            {% include "includes/form_field.html" with field=form.headline %}
+            {% include "includes/form_field.html" with field=form.bio %}
+            <div class="row g-3">
+              <div class="col-sm-6">{% include "includes/form_field.html" with field=form.experience_years %}</div>
+              <div class="col-sm-6">{% include "includes/form_field.html" with field=form.base_price %}</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="ss-card mb-4" aria-labelledby="availHeading">
+          <div class="ss-card-header"><h2 id="availHeading">Availability</h2></div>
+          <div class="ss-card-body">
+            {% include "includes/form_field.html" with field=form.is_available %}
+            <fieldset class="mb-1">
+              <legend class="form-label fs-6">{{ form.working_days.label }}</legend>
+              <div class="ss-check-grid">
+                {% for cb in form.working_days %}
+                  <div>{{ cb.tag }}<label class="form-check-label" for="{{ cb.id_for_label }}">{{ cb.choice_label }}</label></div>
+                {% endfor %}
+              </div>
+              {% if form.working_days.errors %}<ul class="errorlist" role="alert">{% for e in form.working_days.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+            </fieldset>
+          </div>
+        </section>
+
+        <section class="ss-card mb-4" aria-labelledby="areasHeading">
+          <div class="ss-card-header"><h2 id="areasHeading">{{ form.service_areas.label }}</h2></div>
+          <div class="ss-card-body">
+            <p class="form-text mt-0">Customers searching a locality also see providers serving nearby localities in the same zone.</p>
+            {% regroup form.service_areas by data.value.instance.zone as zones %}
+            {% for zone in zones %}
+              <fieldset class="mb-3">
+                <legend class="small fw-semibold text-muted mb-2">{{ zone.grouper|default:"Other" }}</legend>
+                <div class="ss-check-grid">
+                  {% for cb in zone.list %}
+                    <div>{{ cb.tag }}<label class="form-check-label" for="{{ cb.id_for_label }}">{{ cb.choice_label }}</label></div>
+                  {% endfor %}
+                </div>
+              </fieldset>
+            {% empty %}
+              <p class="text-muted mb-0">No localities are available yet.</p>
+            {% endfor %}
+            {% if form.service_areas.errors %}<ul class="errorlist" role="alert">{% for e in form.service_areas.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+        </section>
+
+        <div class="d-flex flex-wrap gap-2">
+          <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2 me-1" aria-hidden="true"></i> Save profile</button>
+          <a class="btn btn-outline-secondary" href="{% url 'dashboard:worker' %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+
+    <aside class="col-lg-4">
+      <div class="ss-sticky d-grid gap-4">
+        <section class="ss-card" aria-labelledby="completionHeading">
+          <div class="ss-card-body">
+            {% with pct=worker.profile_completion %}
+              <div class="d-flex justify-content-between align-items-baseline mb-2">
+                <h2 id="completionHeading" class="h6 mb-0">Profile completion</h2>
+                <strong>{{ pct }}%</strong>
+              </div>
+              <div class="ss-progress progress mb-3" role="progressbar" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Profile completion">
+                <div class="progress-bar" style="width: {{ pct }}%"></div>
+              </div>
+            {% endwith %}
+            <ul class="ss-checklist mb-3">
+              {% for label, done in worker.completion_items %}
+                <li>{% if done %}<i class="bi bi-check-circle-fill done me-1" aria-hidden="true"></i>{% else %}<i class="bi bi-circle todo me-1" aria-hidden="true"></i>{% endif %}{{ label }}<span class="visually-hidden">{% if done %} – done{% else %} – to do{% endif %}</span></li>
+              {% endfor %}
+            </ul>
+            {% if not worker.is_listed %}
+              <div class="ss-flag small">You appear in search once you have a headline, at least one service and at least one locality.</div>
+            {% endif %}
+          </div>
+        </section>
+
+        <nav class="ss-card" aria-label="Profile tools">
+          <ul class="ss-list">
+            <li><a class="ss-list-item text-decoration-none text-reset" href="{% url 'workers:services' %}"><span><i class="bi bi-tools me-2 text-muted" aria-hidden="true"></i>Services and prices</span><i class="bi bi-chevron-right" aria-hidden="true"></i></a></li>
+            <li><a class="ss-list-item text-decoration-none text-reset" href="{% url 'workers:verification' %}"><span><i class="bi bi-patch-check me-2 text-muted" aria-hidden="true"></i>Verification <span class="small text-muted">· {{ worker.get_verification_status_display }}</span></span><i class="bi bi-chevron-right" aria-hidden="true"></i></a></li>
+            <li><a class="ss-list-item text-decoration-none text-reset" href="{{ worker.get_absolute_url }}"><span><i class="bi bi-eye me-2 text-muted" aria-hidden="true"></i>View public profile</span><i class="bi bi-chevron-right" aria-hidden="true"></i></a></li>
+          </ul>
+        </nav>
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}

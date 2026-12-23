@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% load servisure %}
+
+{% block title %}{% if ctx.category %}{{ ctx.category.name }}{% else %}Find providers{% endif %}{% if ctx.area %} in {{ ctx.area.name }}{% endif %}{% endblock %}
+
+{% block content %}
+<header class="ss-page-header">
+  <div class="container">
+    <nav aria-label="Breadcrumb">
+      <ol class="breadcrumb small mb-2">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:landing' %}">Home</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Find providers</li>
+      </ol>
+    </nav>
+    <h1>{% if ctx.category %}{{ ctx.category.name }}{% else %}Service providers{% endif %} in {% if ctx.area %}{{ ctx.area.name }}{% else %}Greater Noida{% endif %}</h1>
+    <p class="text-muted mb-0">Ranked by booking-based Trust Score, rating, price and availability – with a plain-language reason for every match.</p>
+  </div>
+</header>
+
+<div class="container pb-5">
+  <div class="row g-4">
+    {# ---------------- Filters ---------------- #}
+    <aside class="col-lg-3" aria-labelledby="filtersHeading">
+      <div class="ss-card ss-filter">
+        <div class="ss-card-header">
+          <h2 id="filtersHeading"><i class="bi bi-sliders me-1" aria-hidden="true"></i> Filters</h2>
+          <div class="d-flex align-items-center gap-2">
+            <a class="small" href="{% url 'workers:search' %}">Clear all</a>
+            <button class="btn btn-soft btn-sm d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#filterBody" aria-expanded="false" aria-controls="filterBody">Show filters</button>
+          </div>
+        </div>
+        <div class="ss-card-body collapse d-lg-block" id="filterBody">
+          <form method="get" action="{% url 'workers:search' %}" class="ss-form" id="searchForm" role="search" aria-label="Filter providers">
+            {% if form.non_field_errors %}<div class="alert alert-danger small" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+            {% include "includes/form_field.html" with field=form.q %}
+            {% include "includes/form_field.html" with field=form.category %}
+            {% include "includes/form_field.html" with field=form.area %}
+            <p class="form-text small mb-3"><i class="bi bi-geo me-1" aria-hidden="true"></i>A locality also includes providers serving nearby localities in the same zone{% if ctx.area %} ({{ ctx.area.zone }}){% endif %}.</p>
+            {% include "includes/form_field.html" with field=form.max_price %}
+            {% include "includes/form_field.html" with field=form.verified %}
+            {% include "includes/form_field.html" with field=form.available %}
+            <button type="submit" class="btn btn-primary w-100"><i class="bi bi-search me-1" aria-hidden="true"></i> Apply filters</button>
+          </form>
+        </div>
+      </div>
+    </aside>
+
+    {# ---------------- Results ---------------- #}
+    <section class="col-lg-9" aria-labelledby="resultsHeading">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 id="resultsHeading" class="h6 mb-0" aria-live="polite">
+          {{ total }} provider{{ total|pluralize }} found
+          {% if page.paginator.num_pages > 1 %}<span class="text-muted fw-normal">· showing {{ page.start_index }}–{{ page.end_index }}</span>{% endif %}
+        </h2>
+        <div class="d-flex align-items-center gap-2">
+          <label for="sortSelect" class="small fw-semibold text-muted text-nowrap mb-0">Sort by</label>
+          <select id="sortSelect" name="sort" form="searchForm" class="form-select form-select-sm" data-autosubmit>
+            {% for value, label in form.fields.sort.choices %}
+              <option value="{{ value }}"{% if value == sort %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <noscript><button type="submit" form="searchForm" class="btn btn-soft btn-sm">Sort</button></noscript>
+        </div>
+      </div>
+
+      {% if total %}
+        <div class="row row-cols-1 row-cols-md-2 row-cols-xxl-3 g-3">
+          {% for rec in page %}
+            <div class="col">
+              {% include "includes/worker_card.html" with rec=rec ctx=ctx compare=True %}
+            </div>
+          {% endfor %}
+        </div>
+        <p class="small text-muted mt-3 mb-0"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Tick “Compare” on two or three providers to see them side by side. Prices are indicative; the final price is agreed with the provider.</p>
+        {% include "includes/pagination.html" with page=page %}
+      {% else %}
+        <div class="ss-card">
+          <div class="ss-empty">
+            <div class="ss-icon-tile"><i class="bi bi-search" aria-hidden="true"></i></div>
+            <h3>No providers found</h3>
+            <p class="mb-3">No listed provider matches these filters yet. Try another locality, remove the price limit, or browse a popular service.</p>
+            {% if popular %}
+              <div class="d-flex flex-wrap justify-content-center gap-2 mb-3">
+                {% for c in popular %}
+                  <a class="btn btn-soft btn-sm" href="{{ c.get_absolute_url }}"><i class="bi bi-{{ c.icon }} me-1" aria-hidden="true"></i>{{ c.name }}</a>
+                {% endfor %}
+              </div>
+            {% endif %}
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+              <a class="btn btn-primary" href="{% url 'workers:search' %}"><i class="bi bi-x-circle me-1" aria-hidden="true"></i> Clear all filters</a>
+              <a class="btn btn-outline-secondary" href="{% url 'services:categories' %}">See all services</a>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+
+{% if total %}
+<div id="compareBar" class="ss-compare-bar" data-max="3" role="region" aria-label="Compare providers">
+  <span class="small" aria-live="polite"><strong class="js-compare-count">0</strong> of 3 selected</span>
+  <button type="button" class="btn btn-sm btn-link text-white text-decoration-none js-compare-clear">Clear</button>
+  <a class="btn btn-accent btn-sm rounded-pill js-compare-go disabled" href="{% url 'workers:compare' %}" data-base="{% url 'workers:compare' %}"><i class="bi bi-layout-three-columns me-1" aria-hidden="true"></i> Compare</a>
+</div>
+{% endif %}
+{% endblock %}

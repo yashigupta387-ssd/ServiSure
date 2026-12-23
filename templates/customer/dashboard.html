@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% load servisure %}
+{% block title %}My dashboard{% endblock %}
+{% block body_class %}page-customer-dashboard{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  {# ---- Welcome hero with quick search ---- #}
+  <section class="ss-dash-hero mb-4" aria-labelledby="dashTitle">
+    <div class="position-relative" style="z-index:1">
+      <h1 id="dashTitle" class="mb-1">Welcome back, {{ user.first_name|default:user.email }}</h1>
+      <p class="mb-3">Find a reliable provider near you{% if user.locality %} in {{ user.locality.name }}{% endif %}, compare Trust Scores and book in minutes.</p>
+      <form class="ss-search" method="get" action="{% url 'workers:search' %}" role="search" aria-label="Quick provider search">
+        <div class="row g-0 align-items-stretch">
+          <div class="col-md-5 ss-search-field">
+            <i class="bi bi-tools" aria-hidden="true"></i>
+            <label class="visually-hidden" for="qsCategory">Service</label>
+            <select class="form-select" id="qsCategory" name="category">
+              <option value="">All services</option>
+              {% for c in categories %}<option value="{{ c.slug }}">{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-5 ss-search-field">
+            <i class="bi bi-geo-alt" aria-hidden="true"></i>
+            <label class="visually-hidden" for="qsArea">Locality</label>
+            <select class="form-select" id="qsArea" name="area">
+              <option value="">All of Greater Noida</option>
+              {% for a in areas %}<option value="{{ a.pk }}" {% if a.pk == user.locality_id %}selected{% endif %}>{{ a.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-2 p-1">
+            <button class="btn btn-accent w-100" type="submit"><i class="bi bi-search me-1" aria-hidden="true"></i> Search</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  {# ---- Stat tiles ---- #}
+  <div class="row g-3 mb-4">
+    <div class="col-sm-4">
+      <a class="ss-card ss-card-hover ss-stat text-decoration-none text-reset" href="{% url 'bookings:mine' %}">
+        <span class="ss-icon-tile accent"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span>
+        <div><div class="value">{{ counts.active }}</div><div class="label">Active bookings</div></div>
+      </a>
+    </div>
+    <div class="col-sm-4">
+      <a class="ss-card ss-card-hover ss-stat text-decoration-none text-reset" href="{% url 'bookings:mine' %}">
+        <span class="ss-icon-tile"><i class="bi bi-patch-check" aria-hidden="true"></i></span>
+        <div><div class="value">{{ counts.completed }}</div><div class="label">Completed jobs</div></div>
+      </a>
+    </div>
+    <div class="col-sm-4">
+      <a class="ss-card ss-card-hover ss-stat text-decoration-none text-reset" href="{% url 'bookings:mine' %}">
+        <span class="ss-icon-tile"><i class="bi bi-calendar-check" aria-hidden="true"></i></span>
+        <div><div class="value">{{ counts.total }}</div><div class="label">Total bookings</div></div>
+      </a>
+    </div>
+  </div>
+
+  {# ---- Reviews awaiting ---- #}
+  {% if awaiting_review %}
+  <section class="ss-card mb-4" aria-labelledby="awaitTitle">
+    <div class="ss-card-header">
+      <h2 id="awaitTitle"><i class="bi bi-star me-2 text-warning" aria-hidden="true"></i>Rate your recent jobs</h2>
+      <span class="small text-muted">Your review helps others choose and shapes the provider's Trust Score.</span>
+    </div>
+    <ul class="ss-list">
+      {% for b in awaiting_review %}
+      <li class="ss-list-item">
+        <div>
+          <div class="fw-semibold">{{ b.category.name }} with {{ b.worker.display_name }}</div>
+          <div class="small text-muted">{{ b.reference }} · completed {{ b.completed_at|date:"d M Y" }}</div>
+        </div>
+        <a class="btn btn-accent btn-sm" href="{% url 'reviews:create' b.pk %}"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Write a review</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+
+      {# ---- Recommendations ---- #}
+      <section class="mb-4" aria-labelledby="recTitle">
+        <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+          <div>
+            <h2 id="recTitle" class="h4 mb-0">Recommended for you</h2>
+            <p class="small text-muted mb-0">Ranked by Trust Score, distance, price and availability. New providers are included fairly.</p>
+          </div>
+          <a class="btn btn-soft btn-sm" href="{% url 'workers:search' %}{% if user.locality_id %}?area={{ user.locality_id }}{% endif %}">See all providers</a>
+        </div>
+        {% if not user.locality_id %}
+        <div class="alert alert-info d-flex gap-2 align-items-start" role="note">
+          <i class="bi bi-geo-alt mt-1" aria-hidden="true"></i>
+          <div>Set your locality for recommendations near you.
+            <a href="{% url 'accounts:profile' %}">Update your profile</a>.</div>
+        </div>
+        {% endif %}
+        {% if recommendations %}
+        <div class="row g-3">
+          {% for rec in recommendations %}
+          <div class="col-md-6">{% include "includes/worker_card.html" with rec=rec %}</div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="ss-card ss-empty">
+          <span class="ss-icon-tile"><i class="bi bi-people" aria-hidden="true"></i></span>
+          <h3>No recommendations yet</h3>
+          <p class="mb-3">No listed providers match your area right now. Try searching all of Greater Noida.</p>
+          <a class="btn btn-primary" href="{% url 'workers:search' %}">Find providers</a>
+        </div>
+        {% endif %}
+      </section>
+
+      {# ---- Recent bookings ---- #}
+      <section class="ss-card mb-4" aria-labelledby="recentTitle">
+        <div class="ss-card-header">
+          <h2 id="recentTitle">Recent bookings</h2>
+          <a class="small" href="{% url 'bookings:mine' %}">View all <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        </div>
+        {% if recent_bookings %}
+        <ul class="ss-list">
+          {% for b in recent_bookings %}
+          <li class="ss-list-item">
+            <div class="min-w-0">
+              <a class="fw-semibold" href="{{ b.get_absolute_url }}">{{ b.category.name }} · {{ b.worker.display_name }}</a>
+              <div class="small text-muted">{{ b.reference }} · {{ b.scheduled_at|date:"d M Y, h:i A" }} · {{ b.area.name }}</div>
+            </div>
+            {% status_badge b.status b.get_status_display %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="ss-empty">
+          <span class="ss-icon-tile"><i class="bi bi-calendar-plus" aria-hidden="true"></i></span>
+          <h3>No bookings yet</h3>
+          <p class="mb-3">Choose a provider and send a booking request. The provider confirms before your address is shared.</p>
+          <a class="btn btn-primary" href="{% url 'workers:search' %}">Book a service</a>
+        </div>
+        {% endif %}
+      </section>
+
+      {# ---- Categories ---- #}
+      <section class="mb-4" aria-labelledby="catTitle">
+        <div class="d-flex justify-content-between align-items-end mb-3">
+          <h2 id="catTitle" class="h4 mb-0">Browse services</h2>
+          <a class="small" href="{% url 'services:categories' %}">All services <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        </div>
+        <div class="row g-3">
+          {% for c in categories|slice:":8" %}
+          <div class="col-6 col-md-3">
+            <a class="ss-card ss-card-hover ss-category" href="{{ c.get_absolute_url }}{% if user.locality_id %}&area={{ user.locality_id }}{% endif %}">
+              <span class="ss-icon-tile"><i class="bi bi-{{ c.icon }}" aria-hidden="true"></i></span>
+              <h3>{{ c.name }}</h3>
+            </a>
+          </div>
+          {% empty %}
+          <p class="text-muted">No service categories are available yet.</p>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+
+    <div class="col-lg-4">
+      {# ---- Notifications ---- #}
+      <section class="ss-card mb-4" aria-labelledby="notifTitle">
+        <div class="ss-card-header">
+          <h2 id="notifTitle">Notifications</h2>
+          <a class="small" href="{% url 'accounts:notifications' %}">View all</a>
+        </div>
+        {% if notifications %}
+        <ul class="ss-list">
+          {% for n in notifications %}
+          <li>
+            <a class="d-block text-decoration-none text-reset {% if not n.is_read %}fw-semibold{% endif %}" href="{% url 'accounts:notification_open' n.pk %}">
+              {% if not n.is_read %}<span class="visually-hidden">Unread: </span><i class="bi bi-circle-fill text-warning me-1" style="font-size:.5rem;vertical-align:middle" aria-hidden="true"></i>{% endif %}{{ n.message }}
+            </a>
+            <div class="small text-muted">{{ n.created_at|timesince }} ago</div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="small text-muted px-4 py-3 mb-0">No notifications yet. You will be told here when a provider responds.</p>
+        {% endif %}
+      </section>
+
+      {# ---- Profile / settings ---- #}
+      <section class="ss-card mb-4" aria-labelledby="profTitle">
+        <div class="ss-card-header"><h2 id="profTitle">Your account</h2></div>
+        <div class="ss-card-body">
+          <dl class="ss-kv mb-3">
+            <dt>Name</dt><dd>{{ user.get_full_name|default:"–" }}</dd>
+            <dt>Email</dt><dd class="text-break">{{ user.email }}</dd>
+            <dt>Locality</dt><dd>{% if user.locality %}{{ user.locality.name }}{% else %}<span class="text-muted">Not set</span>{% endif %}</dd>
+          </dl>
+          <div class="d-grid gap-2">
+            <a class="btn btn-soft" href="{% url 'accounts:profile' %}"><i class="bi bi-person-gear me-1" aria-hidden="true"></i>Profile settings</a>
+            <a class="btn btn-soft" href="{% url 'reviews:written' %}"><i class="bi bi-star me-1" aria-hidden="true"></i>Reviews I've written</a>
+            <a class="btn btn-soft" href="{% url 'complaints:mine' %}"><i class="bi bi-flag me-1" aria-hidden="true"></i>My complaints</a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

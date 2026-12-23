@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% load servisure %}
+
+{% block title %}{{ worker.display_name }}{% if worker.headline %} – {{ worker.headline }}{% endif %}{% endblock %}
+
+{% block content %}
+<div class="container pt-4 pb-5">
+  <nav aria-label="Breadcrumb">
+    <ol class="breadcrumb small mb-3">
+      <li class="breadcrumb-item"><a href="{% url 'dashboard:landing' %}">Home</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'workers:search' %}">Find providers</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ worker.display_name }}</li>
+    </ol>
+  </nav>
+
+  {% if is_owner %}
+    <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2" role="status">
+      <div>
+        <i class="bi bi-eye me-1" aria-hidden="true"></i> <strong>This is your public profile</strong> – this is how customers see you.
+        {% if not worker.is_listed %}
+          <div class="small mt-1">It is <strong>not listed in search yet</strong>. Add a headline, at least one service with a price and at least one locality to appear in results.</div>
+        {% endif %}
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-primary btn-sm" href="{% url 'workers:edit_profile' %}"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Edit profile</a>
+        <a class="btn btn-soft btn-sm" href="{% url 'workers:services' %}">Manage services</a>
+      </div>
+    </div>
+  {% endif %}
+
+  {# ---------------- Profile header ---------------- #}
+  <section class="ss-card mb-4" aria-labelledby="workerName">
+    <div class="ss-profile-hero"></div>
+    <div class="ss-card-body pt-0">
+      <div class="d-flex flex-column flex-md-row align-items-md-start gap-3">
+        {% if worker.photo %}
+          <img class="ss-avatar ss-avatar-xl" style="object-fit:cover;margin-top:-64px" src="{{ worker.photo.url }}" alt="Photo of {{ worker.display_name }}">
+        {% else %}
+          <span class="ss-avatar ss-avatar-xl" style="margin-top:-64px" aria-hidden="true">{{ worker.user.initials }}</span>
+        {% endif %}
+        <div class="flex-grow-1 min-w-0 pt-md-3">
+          <h1 id="workerName" class="h3 mb-1">{{ worker.display_name }}</h1>
+          {% if worker.headline %}<p class="text-muted mb-2">{{ worker.headline }}</p>{% endif %}
+          <div class="d-flex flex-wrap gap-1">
+            {% if worker.is_verified %}<span class="ss-chip ss-chip-verified"><i class="bi bi-patch-check-fill" aria-hidden="true"></i> Verified by ServiSure</span>{% endif %}
+            {% if worker.is_new_provider %}<span class="ss-chip ss-chip-new"><i class="bi bi-stars" aria-hidden="true"></i> New provider</span>{% endif %}
+            {% if worker.is_available %}
+              <span class="ss-chip ss-chip-verified"><i class="bi bi-check-circle" aria-hidden="true"></i> Accepting requests</span>
+            {% else %}
+              <span class="ss-chip ss-chip-unavailable"><i class="bi bi-pause-circle" aria-hidden="true"></i> Not accepting requests</span>
+            {% endif %}
+            {% if worker.is_demo %}<span class="ss-chip ss-chip-demo" title="Fictional demonstration profile">Demo profile</span>{% endif %}
+          </div>
+        </div>
+        <div class="text-md-end">
+          {% include "includes/score_pill.html" with worker=worker %}
+          <div class="small text-muted mt-1">
+            {% if worker.review_count %}{% stars worker.avg_rating %} {{ worker.avg_rating|floatformat:1 }} · {{ worker.review_count }} review{{ worker.review_count|pluralize }}{% else %}No reviews yet{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <dl class="ss-kv mt-4">
+        <dt><i class="bi bi-briefcase me-1" aria-hidden="true"></i> Experience</dt>
+        <dd>{% if worker.experience_years %}{{ worker.experience_years }} year{{ worker.experience_years|pluralize }}{% else %}Less than a year{% endif %}</dd>
+        <dt><i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Completed jobs</dt>
+        <dd>{{ worker.completed_jobs }} on ServiSure</dd>
+        <dt><i class="bi bi-calendar-week me-1" aria-hidden="true"></i> Working days</dt>
+        <dd>{% for d in worker.working_day_names %}{{ d }}{% if not forloop.last %}, {% endif %}{% empty %}Not set{% endfor %}</dd>
+        <dt><i class="bi bi-geo-alt me-1" aria-hidden="true"></i> Serves</dt>
+        <dd>{% for link in worker.service_areas.all %}{{ link.area.name }}{% if not forloop.last %}, {% endif %}{% empty %}No localities added yet{% endfor %}</dd>
+        <dt><i class="bi bi-tag me-1" aria-hidden="true"></i> Starting price</dt>
+        <dd>₹{{ worker.base_price|floatformat:0 }} <span class="text-muted small">indicative</span></dd>
+      </dl>
+    </div>
+  </section>
+
+  <div class="row g-4">
+    {# ---------------- Main column ---------------- #}
+    <div class="col-lg-8">
+      <section class="ss-card mb-4" aria-labelledby="aboutHeading">
+        <div class="ss-card-header"><h2 id="aboutHeading">About</h2></div>
+        <div class="ss-card-body">
+          {% if worker.bio %}{{ worker.bio|linebreaks }}{% else %}<p class="text-muted mb-0">This provider has not written a description yet.</p>{% endif %}
+        </div>
+      </section>
+
+      <section class="ss-card mb-4" aria-labelledby="servicesHeading">
+        <div class="ss-card-header"><h2 id="servicesHeading">Services and indicative prices</h2></div>
+        {% with services=worker.services.all %}
+          {% if services %}
+            <ul class="ss-list">
+              {% for ws in services %}
+                <li class="ss-list-item">
+                  <span class="d-flex align-items-center gap-2"><span class="ss-icon-tile" style="width:38px;height:38px;font-size:1.05rem"><i class="bi bi-{{ ws.category.icon }}" aria-hidden="true"></i></span><strong>{{ ws.category.name }}</strong></span>
+                  <span class="ss-price">₹{{ ws.price|floatformat:0 }} <small>{{ ws.get_price_unit_display }}</small></span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <div class="ss-card-body text-muted">No services listed yet.</div>
+          {% endif %}
+        {% endwith %}
+        <div class="ss-card-body pt-0 small text-muted">Prices are indicative. The final price is agreed with the provider; ServiSure does not process payments.</div>
+      </section>
+
+      <section class="ss-card mb-4" aria-labelledby="trustHeading">
+        <div class="ss-card-header">
+          <h2 id="trustHeading"><i class="bi bi-shield-check me-1" aria-hidden="true"></i> Trust Score</h2>
+          <a class="small" href="{% url 'dashboard:trust_explained' %}">How it works</a>
+        </div>
+        <div class="ss-card-body">
+          {% include "includes/trust_breakdown.html" with trust=trust worker=worker %}
+        </div>
+      </section>
+
+      {% if history|length >= 2 %}
+        <section class="ss-card mb-4" aria-labelledby="historyHeading">
+          <div class="ss-card-header"><h2 id="historyHeading">Trust Score history</h2></div>
+          <div class="ss-card-body">
+            <div class="ss-chart-box"><canvas id="scoreChart" role="img" aria-label="Line chart of this provider's Trust Score over time, latest {{ history|last|get_item:'s' }} out of 100"></canvas></div>
+          </div>
+        </section>
+      {% endif %}
+
+      <section class="ss-card" aria-labelledby="reviewsHeading">
+        <div class="ss-card-header">
+          <h2 id="reviewsHeading">Reviews</h2>
+          {% if worker.review_count %}<span class="small text-muted">{% stars worker.avg_rating %} {{ worker.avg_rating|floatformat:1 }} from {{ worker.review_count }} verified booking{{ worker.review_count|pluralize }}</span>{% endif %}
+        </div>
+        <div class="ss-card-body">
+          {% for r in reviews %}
+            <article class="ss-review">
+              <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="ss-avatar" aria-hidden="true">{{ r.customer.first_name|slice:":1"|upper }}</span>
+                  <div>
+                    <strong>{{ r.customer.first_name }}</strong>
+                    <div class="small text-muted">{{ r.booking.category.name }} · <time datetime="{{ r.created_at|date:'c' }}">{{ r.created_at|date:"j M Y" }}</time></div>
+                  </div>
+                </div>
+                {% stars r.rating %}
+              </div>
+              <p class="mb-2">{{ r.comment }}</p>
+              <div class="d-flex flex-wrap gap-3 small">
+                {% if r.arrived_on_time %}
+                  <span class="text-success"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>Arrived on time</span>
+                {% else %}
+                  <span class="text-danger"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>Did not arrive on time</span>
+                {% endif %}
+                {% if r.price_as_agreed %}
+                  <span class="text-success"><i class="bi bi-currency-rupee me-1" aria-hidden="true"></i>Price as agreed</span>
+                {% else %}
+                  <span class="text-danger"><i class="bi bi-currency-rupee me-1" aria-hidden="true"></i>Price differed from what was agreed</span>
+                {% endif %}
+              </div>
+            </article>
+          {% empty %}
+            <div class="ss-empty py-4">
+              <div class="ss-icon-tile"><i class="bi bi-chat-square-text" aria-hidden="true"></i></div>
+              <h3>No reviews yet</h3>
+              <p class="mb-0 small">Only customers with a completed booking can leave a review.</p>
+            </div>
+          {% endfor %}
+          {% if reviews and worker.review_count > reviews|length %}
+            <p class="small text-muted mt-3 mb-0">Showing the {{ reviews|length }} most recent of {{ worker.review_count }} reviews.</p>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+
+    {# ---------------- Booking column ---------------- #}
+    <aside class="col-lg-4" aria-labelledby="bookHeading">
+      <div class="ss-card ss-sticky">
+        <div class="ss-card-header">
+          <h2 id="bookHeading">Request a booking</h2>
+          {% include "includes/score_pill.html" with worker=worker %}
+        </div>
+        <div class="ss-card-body">
+          {% if is_owner %}
+            <p class="text-muted small">Customers use this panel to send you booking requests. You cannot book your own profile.</p>
+            <a class="btn btn-soft w-100" href="{% url 'workers:edit_profile' %}"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Edit your profile</a>
+          {% elif not user.is_authenticated %}
+            <p class="small text-muted">Log in or create a free customer account to send {{ worker.user.first_name }} a booking request.</p>
+            <a class="btn btn-primary w-100 mb-2" href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> Log in to book</a>
+            <a class="btn btn-soft w-100" href="{% url 'accounts:register' %}">Create an account</a>
+          {% elif not can_book %}
+            <p class="small text-muted">Your account does not have the customer role yet. Add it to book services with the same login – your provider profile is not affected.</p>
+            <form method="post" action="{% url 'accounts:add_role' 'customer' %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary w-100"><i class="bi bi-person-plus me-1" aria-hidden="true"></i> Also book as a customer</button>
+            </form>
+          {% elif not worker.is_available %}
+            <div class="ss-flag mb-3">
+              <strong>Not accepting requests right now.</strong>
+              <div class="small">This provider has paused new bookings. Check back later or find another provider.</div>
+            </div>
+            <a class="btn btn-soft w-100" href="{% url 'workers:search' %}">Find another provider</a>
+          {% elif booking_form %}
+            <form method="post" action="{% url 'bookings:create' worker.pk %}" class="ss-form" novalidate>
+              {% csrf_token %}
+              {% if booking_form.non_field_errors %}
+                <div class="alert alert-danger small" role="alert">{% for e in booking_form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>
+              {% endif %}
+              {% include "includes/form_field.html" with field=booking_form.category %}
+              {% include "includes/form_field.html" with field=booking_form.area %}
+              {% include "includes/form_field.html" with field=booking_form.scheduled_at %}
+              {% include "includes/form_field.html" with field=booking_form.address %}
+              {% include "includes/form_field.html" with field=booking_form.description %}
+              <button type="submit" class="btn btn-accent w-100 fw-semibold"><i class="bi bi-send me-1" aria-hidden="true"></i> Send booking request</button>
+              <p class="small text-muted mt-2 mb-0">The provider accepts or declines your request. No payment is taken on ServiSure.</p>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block chart_js %}
+{% if history|length >= 2 %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if history|length >= 2 %}
+{{ history|json_script:"historyData" }}
+<script>
+  window.ssScoreChart("scoreChart", JSON.parse(document.getElementById("historyData").textContent));
+</script>
+{% endif %}
+{% endblock %}

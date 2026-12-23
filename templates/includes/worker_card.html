@@ -1,0 +1,37 @@
+{% load servisure %}{# usage: {% include "includes/worker_card.html" with rec=rec %}  – rec from the recommendation engine #}
+{% with w=rec.worker %}
+<article class="ss-card ss-card-hover ss-worker-card">
+  <div class="ss-card-body">
+    <div class="ss-worker-head">
+      {% if w.photo %}<img class="ss-avatar ss-avatar-lg" style="width:56px;height:56px" src="{{ w.photo.url }}" alt="">{% else %}<span class="ss-avatar" style="width:56px;height:56px;font-size:1.1rem">{{ w.user.initials }}</span>{% endif %}
+      <div class="flex-grow-1 min-w-0">
+        <h3 class="text-truncate"><a href="{{ w.get_absolute_url }}{% if ctx.category %}?category={{ ctx.category.slug }}{% endif %}">{{ w.display_name }}</a></h3>
+        <div class="small text-muted text-truncate">{{ w.headline }}</div>
+      </div>
+      {% include "includes/score_pill.html" with worker=w %}
+    </div>
+    <div class="d-flex flex-wrap gap-1">
+      {% if w.is_verified %}<span class="ss-chip ss-chip-verified"><i class="bi bi-patch-check-fill"></i> Verified</span>{% endif %}
+      {% if rec.fair_discovery %}<span class="ss-chip ss-chip-new"><i class="bi bi-stars"></i> New on ServiSure</span>{% elif w.completed_jobs < 3 %}<span class="ss-chip ss-chip-new"><i class="bi bi-stars"></i> New provider</span>{% endif %}
+      {% if not w.is_available %}<span class="ss-chip ss-chip-unavailable"><i class="bi bi-pause-circle"></i> Unavailable</span>{% endif %}
+      {% if w.is_demo %}<span class="ss-chip ss-chip-demo" title="Fictional demonstration profile">Demo</span>{% endif %}
+    </div>
+    <div class="ss-worker-meta">
+      <span>{% if w.review_count %}{% stars w.avg_rating %} {{ w.avg_rating|floatformat:1 }} ({{ w.review_count }}){% else %}<i class="bi bi-star"></i> No reviews yet{% endif %}</span>
+      <span><i class="bi bi-briefcase"></i> {{ w.experience_years }} yr{{ w.experience_years|pluralize }} exp.</span>
+      <span><i class="bi bi-check2-circle"></i> {{ w.completed_jobs }} job{{ w.completed_jobs|pluralize }}</span>
+    </div>
+    <div class="ss-worker-meta">
+      <span class="text-truncate"><i class="bi bi-geo-alt"></i> {% for link in w.service_areas.all|slice:":3" %}{{ link.area.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if w.service_areas.all|length > 3 %} +{{ w.service_areas.all|length|add:"-3" }}{% endif %}</span>
+    </div>
+    {% if rec.reason %}<p class="ss-reason {% if rec.fair_discovery %}new{% endif %} mt-auto"><i class="bi bi-lightbulb me-1" aria-hidden="true"></i>{{ rec.reason }}</p>{% endif %}
+  </div>
+  <div class="ss-worker-foot">
+    <div class="ss-price">₹{{ rec.price|floatformat:0 }} <small>indicative</small></div>
+    <div class="d-flex gap-2 align-items-center">
+      {% if compare %}<div class="form-check mb-0 small"><input class="form-check-input js-compare" type="checkbox" name="ids" value="{{ w.pk }}" id="cmp{{ w.pk }}"><label class="form-check-label" for="cmp{{ w.pk }}">Compare</label></div>{% endif %}
+      <a class="btn btn-primary btn-sm" href="{{ w.get_absolute_url }}{% if ctx.category %}?category={{ ctx.category.slug }}{% endif %}">View profile</a>
+    </div>
+  </div>
+</article>
+{% endwith %}

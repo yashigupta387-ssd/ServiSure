@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load servisure %}
+{% block title %}Raise a complaint · {{ booking.reference }}{% endblock %}
+{% block content %}
+<div class="container pb-5">
+  <header class="ss-page-header">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb small mb-2">
+        <li class="breadcrumb-item"><a href="{% url 'bookings:mine' %}">My bookings</a></li>
+        <li class="breadcrumb-item"><a href="{{ booking.get_absolute_url }}">{{ booking.reference }}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Complaint</li>
+      </ol>
+    </nav>
+    <h1>Raise a complaint</h1>
+    <p class="text-muted mb-0">About {{ booking.category.name|lower }} booking {{ booking.reference }} with {{ booking.worker.display_name }}.</p>
+  </header>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="ss-card">
+        <div class="ss-card-body">
+          <form method="post" class="ss-form">
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+              <div class="alert alert-danger" role="alert">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>
+            {% endif %}
+            {% include "includes/form_field.html" with field=form.complaint_type %}
+            {% include "includes/form_field.html" with field=form.description %}
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              <button type="submit" class="btn btn-primary" data-confirm="Submit this complaint to the administrators?"><i class="bi bi-flag me-1" aria-hidden="true"></i> Submit complaint</button>
+              <a class="btn btn-link text-decoration-none" href="{{ booking.get_absolute_url }}">Back to booking</a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+    <aside class="col-lg-5" aria-label="How complaints are handled">
+      <div class="ss-sticky d-grid gap-3">
+        <div class="ss-card">
+          <div class="ss-card-body">
+            <dl class="ss-kv small mb-0">
+              <dt>Booking</dt><dd><a href="{{ booking.get_absolute_url }}">{{ booking.reference }}</a> {% status_badge booking.status booking.get_status_display %}</dd>
+              <dt>Provider</dt><dd><a href="{{ booking.worker.get_absolute_url }}">{{ booking.worker.display_name }}</a></dd>
+              <dt>Service</dt><dd>{{ booking.category.name }}</dd>
+              <dt>Scheduled</dt><dd>{{ booking.scheduled_at|date:"j M Y, g:i A" }}</dd>
+            </dl>
+          </div>
+        </div>
+        <div class="ss-card">
+          <div class="ss-card-body small">
+            <h2 class="h6 mb-2"><i class="bi bi-shield-check me-1 text-primary" aria-hidden="true"></i>What happens next</h2>
+            <ol class="mb-0 ps-3 text-muted">
+              <li>An administrator reviews your complaint and the booking history.</li>
+              <li>It is marked <strong>Upheld</strong> or <strong>Dismissed</strong>, and you are notified.</li>
+              <li>A complaint is only an allegation until then: it affects the provider's Trust Score <strong>only if it is upheld</strong>.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}

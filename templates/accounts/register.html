@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Create your account{% endblock %}
+{% block body_class %}page-auth{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row g-4 g-xl-5 justify-content-center align-items-stretch">
+    <aside class="col-lg-5 col-xl-4 order-lg-2" aria-labelledby="benefits-title">
+      <div class="ss-auth-side h-100 d-flex flex-column">
+        <span class="ss-hero-pill align-self-start mb-4"><i class="bi bi-shield-check" aria-hidden="true"></i> Free to join</span>
+        <h2 id="benefits-title" class="h4 mb-4">One account for booking and for earning</h2>
+        <ul class="list-unstyled d-grid gap-4 mb-4">
+          <li class="d-flex gap-3">
+            <i class="bi bi-search fs-4" aria-hidden="true"></i>
+            <div><strong class="d-block">Customers</strong><span class="small opacity-75">Find nearby providers ranked by a Trust Score built from real bookings, and see why each one is recommended.</span></div>
+          </li>
+          <li class="d-flex gap-3">
+            <i class="bi bi-tools fs-4" aria-hidden="true"></i>
+            <div><strong class="d-block">Service providers</strong><span class="small opacity-75">Receive booking requests in your localities and build a reputation that grows with every completed job.</span></div>
+          </li>
+          <li class="d-flex gap-3">
+            <i class="bi bi-stars fs-4" aria-hidden="true"></i>
+            <div><strong class="d-block">Fair to newcomers</strong><span class="small opacity-75">New providers show "Not Enough Data Yet" instead of a zero score.</span></div>
+          </li>
+          <li class="d-flex gap-3">
+            <i class="bi bi-arrow-left-right fs-4" aria-hidden="true"></i>
+            <div><strong class="d-block">Both roles, one login</strong><span class="small opacity-75">You can add the other role later from your account settings.</span></div>
+          </li>
+        </ul>
+        <p class="small opacity-75 mt-auto mb-0">ServiSure is an academic demonstration. No payments are processed.</p>
+      </div>
+    </aside>
+
+    <div class="col-lg-7 col-xl-6 order-lg-1">
+      <div class="ss-card">
+        <div class="ss-card-body p-4 p-md-5">
+          <h1 class="h3 mb-1">Create your ServiSure account</h1>
+          <p class="text-muted mb-4">Already have an account? <a href="{% url 'accounts:login' %}">Log in</a></p>
+
+          <form class="ss-form" method="post" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+              <div class="alert alert-danger" role="alert">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>
+            {% endif %}
+
+            <fieldset class="mb-4">
+              <legend class="form-label fs-6 mb-2">{{ form.role.label }} <span class="text-danger" aria-hidden="true">*</span></legend>
+              <div class="ss-choice-cards">
+                {% for choice in form.role %}
+                <label for="{{ choice.id_for_label }}">
+                  {{ choice.tag }}
+                  <i class="bi {% if choice.data.value == 'worker' %}bi-tools{% else %}bi-house-heart{% endif %} fs-5 text-primary" aria-hidden="true"></i>
+                  <span>{{ choice.choice_label }}</span>
+                </label>
+                {% endfor %}
+              </div>
+              {% if form.role.errors %}<ul class="errorlist" role="alert">{% for e in form.role.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+            </fieldset>
+
+            <div class="row g-0 gx-3">
+              <div class="col-sm-6">{% include "includes/form_field.html" with field=form.first_name %}</div>
+              <div class="col-sm-6">{% include "includes/form_field.html" with field=form.last_name %}</div>
+            </div>
+            {% include "includes/form_field.html" with field=form.email %}
+            <div class="row g-0 gx-3">
+              <div class="col-sm-6">{% include "includes/form_field.html" with field=form.phone %}</div>
+              <div class="col-sm-6">{% include "includes/form_field.html" with field=form.locality %}</div>
+            </div>
+            {% include "includes/form_field.html" with field=form.password1 %}
+            {% include "includes/form_field.html" with field=form.password2 %}
+
+            <button class="btn btn-primary btn-lg w-100 mt-2" type="submit">Create account</button>
+            <p class="small text-muted text-center mt-3 mb-0">Your locality is used only to recommend nearby providers. Your phone number is shared with a provider only after they accept your booking.</p>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

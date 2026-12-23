@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+{% load servisure %}
+{% block title %}How the Trust Score works{% endblock %}
+{% block body_class %}page-trust{% endblock %}
+
+{% block content %}
+<header class="ss-hero py-5" aria-labelledby="page-title">
+  <div class="container position-relative">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-8">
+        <span class="ss-hero-pill mb-3"><i class="bi bi-calculator" aria-hidden="true"></i> Transparent, rule-based scoring</span>
+        <h1 id="page-title" class="mb-3">How the ServiSure Trust Score works</h1>
+        <p class="lead mb-0">The Trust Score is a number from 0 to 100 calculated only from bookings made on ServiSure. It uses a fixed, published formula: no machine learning, no paid boosts and no hidden factors. You can check every score by hand.</p>
+      </div>
+      <div class="col-lg-4">
+        <div class="ss-hero-card ms-lg-auto">
+          <ul class="ss-checklist mb-0">
+            <li><i class="bi bi-check-circle-fill done" aria-hidden="true"></i> Six components, published weights</li>
+            <li><i class="bi bi-check-circle-fill done" aria-hidden="true"></i> Shown after {{ min_jobs }} completed jobs</li>
+            <li><i class="bi bi-check-circle-fill done" aria-hidden="true"></i> Ratings smoothed towards {{ prior_mean }}</li>
+            <li><i class="bi bi-check-circle-fill done" aria-hidden="true"></i> Only upheld complaints count</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="container py-5">
+  <div class="row g-5">
+    {# ---------- On-page navigation ---------- #}
+    <aside class="col-lg-3 d-none d-lg-block">
+      <nav class="ss-sticky" aria-label="On this page">
+        <div class="small-caps mb-2">On this page</div>
+        <ul class="nav flex-column small">
+          <li class="nav-item"><a class="nav-link px-0" href="#formula">The formula</a></li>
+          <li class="nav-item"><a class="nav-link px-0" href="#components">The six components</a></li>
+          <li class="nav-item"><a class="nav-link px-0" href="#rules">Fairness rules</a></li>
+          <li class="nav-item"><a class="nav-link px-0" href="#example">Worked example</a></li>
+          <li class="nav-item"><a class="nav-link px-0" href="#recommendations">How recommendations work</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <div class="col-lg-9">
+      {# ---------- Formula ---------- #}
+      <section id="formula" class="mb-5" aria-labelledby="formula-title">
+        <h2 id="formula-title" class="h3"><span class="ss-step-no" aria-hidden="true">1</span>The formula</h2>
+        <p>Each of the six components is measured on a 0 to 100 scale. The Trust Score is their weighted average:</p>
+        <pre class="ss-formula mb-4">Trust Score ={% for key, label, percent in weights %}{% if not forloop.first %}
+            +{% endif %} {{ percent }}% × {{ label }}{% endfor %}</pre>
+        <div class="ss-card ss-card-body">
+          <h3 class="h6 small-caps mb-3">Component weights</h3>
+          <ul class="list-unstyled d-grid gap-3 mb-0">
+            {% for key, label, percent in weights %}
+            <li class="ss-weight-row">
+              <a class="fw-semibold" href="#c-{{ key }}">{{ label }}</a>
+              <div class="ss-bar" role="img" aria-label="{{ label }}: {{ percent }}% of the Trust Score"><span style="width: {% widthratio percent 25 100 %}%"></span></div>
+              <span class="fw-bold text-end">{{ percent }}%</span>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        <div class="row g-3 mt-2" aria-label="Score bands">
+          <div class="col-6 col-md-3"><div class="ss-card ss-card-body text-center p-3"><span class="ss-score-pill band-excellent">85+</span><div class="small fw-semibold mt-2">Excellent</div></div></div>
+          <div class="col-6 col-md-3"><div class="ss-card ss-card-body text-center p-3"><span class="ss-score-pill band-good">70–84</span><div class="small fw-semibold mt-2">Good</div></div></div>
+          <div class="col-6 col-md-3"><div class="ss-card ss-card-body text-center p-3"><span class="ss-score-pill band-fair">50–69</span><div class="small fw-semibold mt-2">Fair</div></div></div>
+          <div class="col-6 col-md-3"><div class="ss-card ss-card-body text-center p-3"><span class="ss-score-pill band-low">0–49</span><div class="small fw-semibold mt-2">Needs improvement</div></div></div>
+        </div>
+      </section>
+
+      {# ---------- Components ---------- #}
+      <section id="components" class="mb-5" aria-labelledby="components-title">
+        <h2 id="components-title" class="h3"><span class="ss-step-no" aria-hidden="true">2</span>The six components</h2>
+        <p class="text-muted">Every component is calculated from the provider's own booking history. "Completed jobs" means bookings marked completed on ServiSure.</p>
+        <div class="row g-3">
+          {% for key, label, percent in weights %}
+          <div class="col-md-6">
+            <article id="c-{{ key }}" class="ss-card ss-card-body h-100">
+              <div class="d-flex align-items-center gap-3 mb-3">
+                <span class="ss-icon-tile {% if key == 'feedback' or key == 'pricing' %}accent{% endif %}">
+                  <i class="bi {% if key == 'completion' %}bi-check2-all{% elif key == 'punctuality' %}bi-clock{% elif key == 'feedback' %}bi-star{% elif key == 'complaint' %}bi-flag{% elif key == 'cancellation' %}bi-x-octagon{% else %}bi-currency-rupee{% endif %}" aria-hidden="true"></i>
+                </span>
+                <div>
+                  <h3 class="h6 mb-0">{{ label }}</h3>
+                  <span class="small text-muted">Weight {{ percent }}%</span>
+                </div>
+              </div>
+              {% if key == 'completion' %}
+                <p class="small mb-2">How reliably the provider finishes the jobs they accept.</p>
+                <div class="ss-formula">100 × completed ÷ (completed + jobs the provider cancelled after accepting)</div>
+              {% elif key == 'punctuality' %}
+                <p class="small mb-2">The share of completed jobs where the provider was on time. A job counts as on time when the customer confirmed "arrived on time" in their review. If there is no review, it counts as on time when the provider started the job within 30 minutes of the scheduled time.</p>
+                <div class="ss-formula">100 × on-time jobs ÷ completed jobs</div>
+              {% elif key == 'feedback' %}
+                <p class="small mb-2">Star ratings from visible reviews, each linked to a completed booking. The average is pulled towards {{ prior_mean }} stars as if the provider had {{ prior_weight }} extra "virtual" reviews, so one or two ratings cannot dominate. Left out if there are no reviews yet.</p>
+                <div class="ss-formula">avg = ({{ prior_weight }} × {{ prior_mean }} + sum of ratings) ÷ ({{ prior_weight }} + number of ratings)<br>score = (avg − 1) ÷ 4 × 100</div>
+              {% elif key == 'complaint' %}
+                <p class="small mb-2">Only complaints that an administrator investigated and upheld count. Each upheld complaint weighs as much as 3 bad jobs. Open or dismissed complaints have no effect.</p>
+                <div class="ss-formula">100 × (1 − min(1, 3 × upheld complaints ÷ completed jobs))</div>
+              {% elif key == 'cancellation' %}
+                <p class="small mb-2">Penalises providers who accept a job and then cancel it. Each such cancellation counts double. Customer cancellations and declined requests are not counted.</p>
+                <div class="ss-formula">100 × (1 − min(1, 2 × cancellations after accepting ÷ accepted jobs))</div>
+              {% else %}
+                <p class="small mb-2">Compares the final price with the quoted price on each completed job. Within ±10% of the quote is fully consistent; beyond that, consistency falls in a straight line and reaches 0 at a 50% difference. The component is the average over all quoted jobs, and is left out if no job had a quote.</p>
+                <div class="ss-formula">difference d = |final − quote| ÷ quote<br>job value = 1 if d ≤ 10%, else max(0, 1 − (d − 10%) ÷ 40%)</div>
+              {% endif %}
+            </article>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      {# ---------- Fairness rules ---------- #}
+      <section id="rules" class="mb-5" aria-labelledby="rules-title">
+        <h2 id="rules-title" class="h3"><span class="ss-step-no" aria-hidden="true">3</span>Fairness rules</h2>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <div class="ss-card ss-card-body h-100">
+              <h3 class="h6"><i class="bi bi-hourglass-split me-2 text-muted" aria-hidden="true"></i>Not Enough Data Yet</h3>
+              <p class="small text-muted mb-0">A provider with fewer than {{ min_jobs }} completed jobs has no score. Their profile shows <span class="ss-score-pill band-none d-inline-flex align-middle">Not Enough Data Yet</span> instead of 0, so newcomers are never presented as untrustworthy.</p>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="ss-card ss-card-body h-100">
+              <h3 class="h6"><i class="bi bi-sliders me-2 text-muted" aria-hidden="true"></i>Missing data is re-weighted</h3>
+              <p class="small text-muted mb-0">If a component has no data (for example, no reviews or no quoted prices yet), it is left out and the remaining weights are scaled up so they again add up to 100%. A provider is never penalised for data that does not exist.</p>
+            </div>
+          </div>
+          <div class="col-12">
+            <div class="ss-card ss-card-body">
+              <h3 class="h6"><i class="bi bi-bar-chart-steps me-2 text-muted" aria-hidden="true"></i>Confidence level</h3>
+              <p class="small text-muted">More completed jobs means a more reliable score. Every score is shown together with its confidence:</p>
+              <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                  <thead><tr><th scope="col">Completed jobs</th><th scope="col">What is shown</th></tr></thead>
+                  <tbody>
+                    <tr><td>0 – 2</td><td>Not Enough Data Yet</td></tr>
+                    <tr><td>3 – 5</td><td>Score with <strong>Low confidence</strong></td></tr>
+                    <tr><td>6 – 14</td><td>Score with <strong>Medium confidence</strong></td></tr>
+                    <tr><td>15 or more</td><td>Score with <strong>High confidence</strong></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {# ---------- Worked example ---------- #}
+      <section id="example" class="mb-5" aria-labelledby="example-title">
+        <h2 id="example-title" class="h3"><span class="ss-step-no" aria-hidden="true">4</span>Worked example</h2>
+        <p class="text-muted">A fictional provider with the following booking history:</p>
+        <div class="row g-4">
+          <div class="col-md-5">
+            <div class="ss-card ss-card-body h-100">
+              <h3 class="h6 small-caps mb-3">The evidence</h3>
+              <dl class="ss-kv mb-0">
+                <dt>Accepted jobs</dt><dd>9</dd>
+                <dt>Completed</dt><dd>8 (1 cancelled by the provider after accepting)</dd>
+                <dt>Ratings</dt><dd>5, 4, 5, 4, 5, 3</dd>
+                <dt>On time</dt><dd>7 of 8 jobs</dd>
+                <dt>Complaints</dt><dd>1 upheld</dd>
+                <dt>Pricing</dt><dd>7 jobs within 10% of the quote, 1 job 30% above it</dd>
+              </dl>
+            </div>
+          </div>
+          <div class="col-md-7">
+            <div class="ss-card ss-card-body h-100">
+              <h3 class="h6 small-caps mb-3">Component by component</h3>
+              <ul class="ss-breakdown">
+                <li>
+                  <div class="row-head"><span><strong>Job completion</strong><span class="weight">25%</span></span><span class="value">88.9</span></div>
+                  <div class="ss-bar bar-excellent" role="img" aria-label="Job completion 88.9 out of 100"><span style="width: 89%"></span></div>
+                  <div class="explain">100 × 8 ÷ (8 + 1) = 88.9</div>
+                </li>
+                <li>
+                  <div class="row-head"><span><strong>Punctuality</strong><span class="weight">20%</span></span><span class="value">87.5</span></div>
+                  <div class="ss-bar bar-excellent" role="img" aria-label="Punctuality 87.5 out of 100"><span style="width: 88%"></span></div>
+                  <div class="explain">100 × 7 ÷ 8 = 87.5</div>
+                </li>
+                <li>
+                  <div class="row-head"><span><strong>Customer feedback</strong><span class="weight">20%</span></span><span class="value">76.4</span></div>
+                  <div class="ss-bar bar-good" role="img" aria-label="Customer feedback 76.4 out of 100"><span style="width: 76%"></span></div>
+                  <div class="explain">Plain average 4.33. Smoothed: (3 × 3.5 + 26) ÷ (3 + 6) = 4.06; (4.06 − 1) ÷ 4 × 100 = 76.4</div>
+                </li>
+                <li>
+                  <div class="row-head"><span><strong>Complaint record</strong><span class="weight">15%</span></span><span class="value">62.5</span></div>
+                  <div class="ss-bar bar-fair" role="img" aria-label="Complaint record 62.5 out of 100"><span style="width: 63%"></span></div>
+                  <div class="explain">100 × (1 − 3 × 1 ÷ 8) = 62.5</div>
+                </li>
+                <li>
+                  <div class="row-head"><span><strong>Cancellation record</strong><span class="weight">10%</span></span><span class="value">77.8</span></div>
+                  <div class="ss-bar bar-good" role="img" aria-label="Cancellation record 77.8 out of 100"><span style="width: 78%"></span></div>
+                  <div class="explain">100 × (1 − 2 × 1 ÷ 9) = 77.8</div>
+                </li>
+                <li>
+                  <div class="row-head"><span><strong>Pricing consistency</strong><span class="weight">10%</span></span><span class="value">93.8</span></div>
+                  <div class="ss-bar bar-excellent" role="img" aria-label="Pricing consistency 93.8 out of 100"><span style="width: 94%"></span></div>
+                  <div class="explain">The 30% job scores 1 − (30% − 10%) ÷ 40% = 0.5. Average (7 × 1 + 0.5) ÷ 8 = 0.9375 → 93.8</div>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="ss-card mt-4">
+          <div class="ss-card-body d-flex flex-wrap align-items-center gap-4">
+            <div class="ss-ring ring-good" style="--value: 81.5" role="img" aria-label="Example Trust Score 81.5 out of 100">
+              <div><strong>81.5</strong><span>out of 100</span></div>
+            </div>
+            <div class="flex-grow-1">
+              <div class="ss-formula mb-2">0.25 × 88.9 + 0.20 × 87.5 + 0.20 × 76.4 + 0.15 × 62.5 + 0.10 × 77.8 + 0.10 × 93.8<br>= 22.22 + 17.50 + 15.28 + 9.38 + 7.78 + 9.38 = <strong>81.5</strong></div>
+              <p class="mb-0"><strong>Good</strong> · Medium confidence (8 completed jobs). The upheld complaint is the main thing holding this score back.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {# ---------- Recommendations ---------- #}
+      <section id="recommendations" class="mb-5" aria-labelledby="recs-title">
+        <h2 id="recs-title" class="h3">How recommendations work</h2>
+        <p>When you search, each matching provider gets a relevance score from six factors, each between 0 and 1. The Trust Score is only one of them, so a nearby, available provider can outrank a distant one with a slightly higher score.</p>
+        <pre class="ss-formula">relevance = 100 × (0.20 × category + 0.25 × locality + 0.15 × availability
+                 + 0.20 × trust + 0.10 × rating + 0.10 × price)</pre>
+        <div class="ss-card mb-4">
+          <div class="table-responsive">
+            <table class="table mb-0 ss-table-stack">
+              <thead><tr><th scope="col">Factor</th><th scope="col">Weight</th><th scope="col">How it is measured</th></tr></thead>
+              <tbody>
+                <tr><td data-label="Factor"><strong>Category match</strong></td><td data-label="Weight">20%</td><td data-label="How">1 if the provider offers the service you searched for. With no service chosen: 1 if they offer a service you have booked before, otherwise 0.5.</td></tr>
+                <tr><td data-label="Factor"><strong>Locality</strong></td><td data-label="Weight">25%</td><td data-label="How">1 if they serve your locality, 0.5 if they serve another locality in the same zone, 0 otherwise. 0.5 when no locality is given.</td></tr>
+                <tr><td data-label="Factor"><strong>Availability</strong></td><td data-label="Weight">15%</td><td data-label="How">1 if available and working on the requested day, 0.4 if available but not usually working that day, 0 if marked unavailable.</td></tr>
+                <tr><td data-label="Factor"><strong>Trust</strong></td><td data-label="Weight">20%</td><td data-label="How">Trust Score ÷ 100. Providers with Not Enough Data Yet get a neutral 0.6, neither rewarded nor punished.</td></tr>
+                <tr><td data-label="Factor"><strong>Rating</strong></td><td data-label="Weight">10%</td><td data-label="How">The smoothed average rating (prior {{ prior_mean }}, weight {{ prior_weight }}) scaled to 0–1.</td></tr>
+                <tr><td data-label="Factor"><strong>Price</strong></td><td data-label="Weight">10%</td><td data-label="How">1 if at or below your budget (or, with no budget, the median price of the providers found); lower the further above it the price is, but never below 0.3 when you gave no budget.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <div class="ss-flag h-100">
+              <h3 class="h6"><i class="bi bi-stars me-2" aria-hidden="true"></i>Fair-discovery slot</h3>
+              <p class="small mb-0">If none of the top results is a new provider (fewer than {{ min_jobs }} completed jobs), the last slot is given to the best-ranked new provider who is available, offers the service and serves your locality or zone. It is clearly labelled "New on ServiSure", so newcomers get a fair chance to earn their first reviews.</p>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="ss-flag info h-100">
+              <h3 class="h6"><i class="bi bi-lightbulb me-2" aria-hidden="true"></i>Every result explains itself</h3>
+              <p class="small mb-0">The strongest favourable factors are turned into a plain sentence, for example why a provider is shown for your locality. You always see why a provider is recommended.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="ss-flag info mb-5" role="note">
+        <strong>Rule-based, not machine learning.</strong>
+        <span class="small">Both the Trust Score and the recommendations use fixed, published formulas. Nothing is learned from data behind the scenes, nothing can be bought, and the same history always gives the same score.</span>
+      </div>
+
+      <div class="ss-cta">
+        <div class="row g-3 align-items-center position-relative">
+          <div class="col-md-7">
+            <h2 class="h3 mb-1">See it in action</h2>
+            <p class="mb-0">Search for a service and open any provider profile to see their score breakdown.</p>
+          </div>
+          <div class="col-md-5 d-flex flex-wrap gap-2 justify-content-md-end">
+            <a class="btn btn-accent" href="{% url 'workers:search' %}">Find providers</a>
+            {% if not user.is_authenticated %}<a class="btn btn-light" href="{% url 'accounts:register' %}?role=worker">Join as a provider</a>{% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

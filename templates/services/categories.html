@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}All services and localities{% endblock %}
+
+{% block content %}
+<div class="container">
+  <header class="ss-page-header">
+    <h1>All services</h1>
+    <p class="text-muted mb-0">Choose a service to see providers ranked by relevance and Trust Score, or browse by locality.</p>
+  </header>
+
+  <section class="mb-5" aria-labelledby="cat-title">
+    <h2 id="cat-title" class="visually-hidden">Service categories</h2>
+    {% if categories %}
+    <div class="row g-3 g-lg-4">
+      {% for category in categories %}
+      <div class="col-sm-6 col-lg-4 col-xl-3">
+        <a class="ss-card ss-card-hover ss-category" href="{{ category.get_absolute_url }}">
+          <span class="ss-icon-tile {% cycle '' 'accent' %}"><i class="bi bi-{{ category.icon }}" aria-hidden="true"></i></span>
+          <h3>{{ category.name }}</h3>
+          {% if category.description %}<p>{{ category.description }}</p>{% endif %}
+          <span class="small fw-semibold text-primary mt-auto">
+            {% if category.provider_count %}{{ category.provider_count }} provider{{ category.provider_count|pluralize }}{% else %}No providers yet{% endif %}
+            <i class="bi bi-arrow-right" aria-hidden="true"></i>
+          </span>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="ss-card ss-empty">
+      <span class="ss-icon-tile"><i class="bi bi-grid" aria-hidden="true"></i></span>
+      <h3>No services listed yet</h3>
+      <p class="mb-0">Service categories will appear here once an administrator adds them.</p>
+    </div>
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="areas-title">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+      <div>
+        <h2 id="areas-title" class="h4 mb-1">Localities we cover</h2>
+        <p class="text-muted mb-0 small">Localities are grouped into zones. Providers in the same zone are suggested when nobody serves your exact locality.</p>
+      </div>
+    </div>
+    {% if zones %}
+    <div class="row g-4">
+      {% for zone, zone_areas in zones.items %}
+      <div class="col-md-6 col-lg-4">
+        <div class="ss-card h-100">
+          <div class="ss-card-header">
+            <h3><i class="bi bi-geo-alt me-1 text-primary" aria-hidden="true"></i>{{ zone }}</h3>
+            <span class="small text-muted">{{ zone_areas|length }} localit{{ zone_areas|length|pluralize:"y,ies" }}</span>
+          </div>
+          <div class="ss-card-body d-flex flex-wrap gap-2">
+            {% for area in zone_areas %}
+              <a class="ss-chip text-decoration-none" href="{% url 'workers:search' %}?area={{ area.pk }}">{{ area.name }}{% if area.pincode %} <span class="text-muted">· {{ area.pincode }}</span>{% endif %}</a>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="ss-card ss-empty">
+      <span class="ss-icon-tile"><i class="bi bi-map" aria-hidden="true"></i></span>
+      <h3>No localities listed yet</h3>
+      <p class="mb-0">Service localities will appear here once an administrator adds them.</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

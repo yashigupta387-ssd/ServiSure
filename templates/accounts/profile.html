@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Account settings{% endblock %}
+
+{% block content %}
+<div class="container">
+  <header class="ss-page-header">
+    <h1>Account settings</h1>
+    <p class="text-muted mb-0">Manage your personal details, roles and password.</p>
+  </header>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <section class="ss-card" aria-labelledby="details-title">
+        <div class="ss-card-header"><h2 id="details-title">Personal details</h2></div>
+        <div class="ss-card-body">
+          <form class="ss-form" method="post" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+              <div class="alert alert-danger" role="alert">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>
+            {% endif %}
+            <div class="mb-3">
+              <label class="form-label" for="account-email">Email</label>
+              <input class="form-control" type="email" id="account-email" value="{{ user.email }}" readonly aria-describedby="account-email-help">
+              <div class="form-text" id="account-email-help">Your email is your login and cannot be changed here.</div>
+            </div>
+            <div class="row g-0 gx-3">
+              <div class="col-sm-6">{% include "includes/form_field.html" with field=form.first_name %}</div>
+              <div class="col-sm-6">{% include "includes/form_field.html" with field=form.last_name %}</div>
+            </div>
+            <div class="row g-0 gx-3">
+              <div class="col-sm-6">{% include "includes/form_field.html" with field=form.phone %}</div>
+              <div class="col-sm-6">{% include "includes/form_field.html" with field=form.locality %}</div>
+            </div>
+            <button class="btn btn-primary" type="submit">Save changes</button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-lg-5">
+      <section class="ss-card mb-4" aria-labelledby="roles-title">
+        <div class="ss-card-header"><h2 id="roles-title">Your roles</h2></div>
+        <ul class="ss-list">
+          <li class="ss-list-item">
+            <div class="d-flex align-items-center gap-3">
+              <span class="ss-icon-tile"><i class="bi bi-house-heart" aria-hidden="true"></i></span>
+              <div>
+                <div class="fw-semibold">Customer</div>
+                <div class="small text-muted">Search for and book service providers.</div>
+              </div>
+            </div>
+            {% if has_customer %}
+              <span class="ss-chip ss-chip-verified"><i class="bi bi-check-circle" aria-hidden="true"></i> Active</span>
+            {% else %}
+              <form method="post" action="{% url 'accounts:add_role' 'customer' %}">
+                {% csrf_token %}
+                <button class="btn btn-soft btn-sm" type="submit">Add customer role</button>
+              </form>
+            {% endif %}
+          </li>
+          <li class="ss-list-item">
+            <div class="d-flex align-items-center gap-3">
+              <span class="ss-icon-tile accent"><i class="bi bi-tools" aria-hidden="true"></i></span>
+              <div>
+                <div class="fw-semibold">Service provider</div>
+                <div class="small text-muted">Receive booking requests and earn a Trust Score.</div>
+              </div>
+            </div>
+            {% if has_worker %}
+              <span class="ss-chip ss-chip-verified"><i class="bi bi-check-circle" aria-hidden="true"></i> Active</span>
+            {% else %}
+              <form method="post" action="{% url 'accounts:add_role' 'worker' %}">
+                {% csrf_token %}
+                <button class="btn btn-accent btn-sm" type="submit">Become a provider</button>
+              </form>
+            {% endif %}
+          </li>
+        </ul>
+        {% if has_customer and has_worker %}
+        <div class="ss-card-body pt-0 small text-muted">Use the switch in the top bar to move between your customer and provider views.</div>
+        {% endif %}
+      </section>
+
+      <section class="ss-card" aria-labelledby="security-title">
+        <div class="ss-card-header"><h2 id="security-title">Security</h2></div>
+        <div class="ss-card-body d-flex justify-content-between align-items-center gap-3 flex-wrap">
+          <div>
+            <div class="fw-semibold">Password</div>
+            <div class="small text-muted">Change the password you use to log in.</div>
+          </div>
+          <a class="btn btn-outline-primary btn-sm" href="{% url 'accounts:password_change' %}"><i class="bi bi-key me-1" aria-hidden="true"></i>Change password</a>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
